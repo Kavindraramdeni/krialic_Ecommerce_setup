@@ -95,6 +95,7 @@ export interface CartItem {
   cropSpec?: CropSpecification;
   customText?: string;
   objectKey?: string;
+  originalObjectKey?: string;
   price: number;
   selectedSize?: string;
   isReturnGift?: boolean;

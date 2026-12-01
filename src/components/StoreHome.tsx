@@ -464,9 +464,9 @@ export default function StoreHome({
             frameRatio: 'aspect-[3/4]',
             tagline: customizerGift.tagline,
             sizes: [
-              { size: '2 × 2"', label: '2 × 2 in', price: 199 },
-              { size: '3 × 3"', label: '3 × 3 in', price: 249 },
-              { size: '3 × 4"', label: '3 × 4 in', price: customizerGift.price }
+              { size: '2 × 2"', label: '2 × 2 in', price: 199, originalPrice: 299 },
+              { size: '3 × 3"', label: '3 × 3 in', price: 249, originalPrice: 349 },
+              { size: '3 × 4"', label: '3 × 4 in', price: customizerGift.price, originalPrice: customizerGift.originalPrice || Math.round(customizerGift.price * 1.35) }
             ]
           }}
           onAddToCart={(item) => {

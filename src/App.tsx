@@ -80,6 +80,10 @@ export default function App() {
   const [currentView, setCurrentView] = useState<'home' | 'studio' | 'checkout' | 'style-experience' | 'admin' | 'cms' | 'policies' | 'tracking' | 'blog' | 'b2b' | 'gallery' | 'return-gift-detail' | 'wholesale'>('home');
   const [selectedReturnGift, setSelectedReturnGift] = useState<ReturnGiftProduct | null>(null);
   const [isBOGOOpen, setIsBOGOOpen] = useState(false);
+  const [isAdminLoginOpen, setIsAdminLoginOpen] = useState(false);
+  const [adminPasswordInput, setAdminPasswordInput] = useState('');
+  const [adminLoginError, setAdminLoginError] = useState<string | null>(null);
+  const [isAdminLoggingIn, setIsAdminLoggingIn] = useState(false);
   const [adminToken, setAdminToken] = useState<string>(() => {
     try {
       return localStorage.getItem('adminToken') || '';
@@ -155,8 +159,16 @@ export default function App() {
     try {
       const searchParams = new URLSearchParams(window.location.search);
 
-      // Deep link to Admin / CMS desk
-      if (searchParams.has('admin') || searchParams.has('cms') || searchParams.get('view') === 'admin' || searchParams.get('view') === 'cms') {
+      // Deep link to Admin / CMS desk (?admin, ?cms, /admin, /cms)
+      const pathLower = window.location.pathname.toLowerCase();
+      if (
+        searchParams.has('admin') ||
+        searchParams.has('cms') ||
+        searchParams.get('view') === 'admin' ||
+        searchParams.get('view') === 'cms' ||
+        pathLower === '/admin' ||
+        pathLower === '/cms'
+      ) {
         const storedToken = localStorage.getItem('adminToken');
         if (storedToken) {
           setAdminToken(storedToken);
@@ -284,22 +296,39 @@ export default function App() {
     goCheckout();
   };
 
-  const openAdmin = async () => {
-    const password = window.prompt('Enter admin password');
-    if (!password) return;
-    const response = await fetch('/api/admin/session', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password })
-    });
-    if (!response.ok) {
-      alert('Invalid admin password');
-      return;
+  const openAdmin = () => {
+    setAdminLoginError(null);
+    setAdminPasswordInput('');
+    setIsAdminLoginOpen(true);
+  };
+
+  const handleAdminLoginSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!adminPasswordInput.trim()) return;
+    setIsAdminLoggingIn(true);
+    setAdminLoginError(null);
+    try {
+      const response = await fetch('/api/admin/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: adminPasswordInput.trim() })
+      });
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        setAdminLoginError(errData.error || 'Invalid admin password');
+        return;
+      }
+      const data = await response.json();
+      setAdminToken(data.token);
+      localStorage.setItem('adminToken', data.token);
+      setIsAdminLoginOpen(false);
+      setAdminPasswordInput('');
+      setCurrentView('admin');
+    } catch {
+      setAdminLoginError('Unable to reach server. Please try again.');
+    } finally {
+      setIsAdminLoggingIn(false);
     }
-    const data = await response.json();
-    setAdminToken(data.token);
-    localStorage.setItem('adminToken', data.token);
-    setCurrentView('admin');
   };
 
   if (currentView === 'wholesale' || currentView === 'b2b' || currentView === 'style-experience') {
@@ -533,6 +562,64 @@ export default function App() {
           onOpenWholesale={handleOpenWholesale}
           onOpenTracking={() => setCurrentView('tracking')}
         />
+      )}
+
+      {/* Zoho CRM Admin Login Modal (Replaces blocked window.prompt) */}
+      {isAdminLoginOpen && (
+        <div className="fixed inset-0 z-[200] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-sm bg-white rounded-xl border border-slate-200 shadow-2xl overflow-hidden">
+            <div className="bg-[#1B2638] px-5 py-4 text-white flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-bold tracking-tight">KRIA <span className="text-[#60A5FA]">CRM</span></h3>
+                <p className="text-[11px] text-slate-300">Operations &amp; Fulfillment Sign In</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAdminLoginOpen(false)}
+                className="text-slate-400 hover:text-white text-lg leading-none cursor-pointer"
+                aria-label="Close"
+              >
+                ×
+              </button>
+            </div>
+            <form onSubmit={handleAdminLoginSubmit} className="p-5 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Admin Password
+                </label>
+                <input
+                  type="password"
+                  autoFocus
+                  value={adminPasswordInput}
+                  onChange={(e) => setAdminPasswordInput(e.target.value)}
+                  placeholder="Enter admin password"
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:border-[#2C7BE5] focus:ring-2 focus:ring-[#2C7BE5]/20 text-sm outline-none"
+                />
+              </div>
+              {adminLoginError && (
+                <p className="text-xs text-rose-600 font-medium bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+                  {adminLoginError}
+                </p>
+              )}
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setIsAdminLoginOpen(false)}
+                  className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isAdminLoggingIn}
+                  className="px-4 py-2 rounded-lg bg-[#2C7BE5] hover:bg-[#1E68D0] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                >
+                  {isAdminLoggingIn ? 'Signing in...' : 'Sign In to CRM'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

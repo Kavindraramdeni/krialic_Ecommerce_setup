@@ -28,21 +28,21 @@ export default function WhatsAppWidget({ onOpenWholesale, onOpenBulkModal, onOpe
   };
 
   return (
-    <div className="fixed bottom-6 right-6 z-[120] font-sans">
+    <div className="fixed bottom-24 right-4 lg:bottom-6 lg:right-6 z-[120] font-sans">
       {/* Floating Trigger Badge */}
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
-          className="group flex items-center gap-2.5 bg-[#25D366] hover:bg-[#20ba5a] text-white p-3.5 sm:px-4 sm:py-3 rounded-full shadow-2xl transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer"
+          className="group flex items-center gap-2.5 bg-[#25D366] hover:bg-[#20ba5a] text-white p-3.5 lg:px-4 lg:py-3 rounded-full shadow-2xl transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer"
           aria-label="Open WhatsApp Support Chat"
         >
           <div className="relative">
-            <MessageSquare className="h-6 w-6 text-white fill-white" />
+            <MessageSquare className="h-5 w-5 lg:h-6 lg:w-6 text-white fill-white" />
             <span className="absolute -top-1 -right-1 h-3 w-3 bg-white rounded-full flex items-center justify-center">
               <span className="h-2 w-2 bg-emerald-700 rounded-full animate-ping" />
             </span>
           </div>
-          <span className="hidden sm:inline font-mono text-xs font-bold uppercase tracking-wider">
+          <span className="hidden lg:inline font-mono text-xs font-bold uppercase tracking-wider">
             WhatsApp Support
           </span>
         </button>

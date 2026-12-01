@@ -7,12 +7,13 @@ import {
   FileText, BarChart3, TrendingUp, Ticket, Building2, Search, AlertTriangle, 
   Layers, Check, Clock, ChevronRight, Copy, CheckSquare, Square, 
   SlidersHorizontal, PackageCheck, AlertCircle, FileCheck, Eye, LogOut,
-  Volume2, VolumeX, Crop, RotateCcw, DollarSign, Users, Tag
+  Volume2, VolumeX, Crop, RotateCcw, DollarSign, Users, Tag, Plus, Gift
 } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 import { jsPDF } from 'jspdf';
 import JSZip from 'jszip';
 import { BASE_SHAPES } from '../data';
+import { SHAPE_SAMPLE_IMAGES } from '../lib/shapePreview';
 import CMSCropEditorModal from './admin/CMSCropEditorModal';
 import ExceptionsQueueView from './admin/ExceptionsQueueView';
 import CustomerManagementView from './admin/CustomerManagementView';
@@ -369,6 +370,7 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
   const [activeNav, setActiveNav] = useState<
     'dashboard' | 'orders' | 'production' | 'logistics' | 'exceptions' | 'customers' | 'refunds' | 'products' | 'offers' | 'analytics' | 'settings' | 'b2b' | 'coupons'
   >('dashboard');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   
   // Data States
   const [orders, setOrders] = useState<any[]>([]);
@@ -1567,246 +1569,292 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-[#111111] flex font-sans antialiased overflow-x-hidden">
+    <div className="min-h-screen bg-[#F4F6F9] text-[#1E293B] flex font-sans antialiased overflow-x-hidden">
       
-      {/* ── LEFT SIDEBAR (Dark Luxury Matte #111111) ────────────────────────── */}
-      <aside className="w-64 bg-[#111111] text-white border-r border-neutral-800 flex flex-col shrink-0 min-h-screen sticky top-0 h-screen z-20">
+      {/* ── LEFT SIDEBAR (Zoho CRM Slate-Navy #223044) ───────────────────────── */}
+      <aside className={`${sidebarCollapsed ? 'w-[68px]' : 'w-60'} bg-[#223044] text-slate-200 border-r border-[#182232] flex flex-col shrink-0 min-h-screen sticky top-0 h-screen z-20 transition-all duration-200`}>
         
         {/* Brand Header */}
-        <div className="p-5 border-b border-neutral-800/80 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <BrandLogo size={26} color="#E8DCCF" />
-            <div>
-              <h1 className="font-sans font-bold text-base tracking-tight text-white leading-tight">
-                KRIA <span className="font-sans font-semibold text-[#E8DCCF]">OPERATIONS</span>
-              </h1>
-              <span className="text-[10px] uppercase font-semibold tracking-wider text-neutral-400">Factory Fulfillment Console</span>
+        <div className="h-14 px-4 border-b border-white/10 flex items-center justify-between bg-[#1B2638]">
+          <div className="flex items-center gap-2.5 overflow-hidden">
+            <div className="h-8 w-8 rounded-lg bg-[#2C7BE5] flex items-center justify-center shrink-0 shadow-xs">
+              <BrandLogo size={18} color="#FFFFFF" />
             </div>
+            {!sidebarCollapsed && (
+              <div className="truncate">
+                <h1 className="font-sans font-bold text-sm tracking-tight text-white leading-none">
+                  KRIA <span className="text-[#60A5FA]">CRM</span>
+                </h1>
+                <span className="text-[10px] font-medium text-slate-400">Sales &amp; Fulfillment</span>
+              </div>
+            )}
           </div>
+          <button
+            type="button"
+            onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+            className="p-1 rounded hover:bg-white/10 text-slate-400 hover:text-white transition cursor-pointer shrink-0"
+            title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            <ChevronRight className={`h-4 w-4 transition-transform ${sidebarCollapsed ? '' : 'rotate-180'}`} />
+          </button>
         </div>
 
-        {/* Navigation Modules (Clean Professional Font-Sans) */}
-        <nav className="flex-1 px-3 py-3 space-y-1 overflow-y-auto text-xs font-medium">
+        {/* Navigation Modules (Zoho CRM Left Rail) */}
+        <nav className="flex-1 py-3 space-y-0.5 overflow-y-auto text-[12px] font-medium">
           
-          {/* Group 1: DAILY WORK */}
-          <div className="px-3 pt-2 pb-1 text-[10px] uppercase tracking-wider text-neutral-500 font-bold">
-            Daily Work
-          </div>
+          {/* Group 1: CRM & SALES */}
+          {!sidebarCollapsed && (
+            <div className="px-4 pt-2 pb-1 text-[10px] uppercase tracking-wider text-slate-400/80 font-bold">
+              CRM &amp; Sales
+            </div>
+          )}
 
-          {/* 1. Overview */}
+          {/* 1. Home / Overview */}
           <button
             onClick={() => setActiveNav('dashboard')}
-            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all cursor-pointer ${
+            title="Home Overview"
+            className={`w-full flex items-center justify-between px-4 py-2.5 transition-all cursor-pointer border-l-[3px] ${
               activeNav === 'dashboard' 
-                ? 'bg-[#E8DCCF] text-neutral-950 shadow-sm font-semibold' 
-                : 'text-neutral-400 hover:text-white hover:bg-neutral-900'
+                ? 'bg-[#172130] text-white border-[#3B82F6] font-semibold' 
+                : 'text-slate-300 border-transparent hover:text-white hover:bg-white/5'
             }`}
           >
             <div className="flex items-center gap-3">
-              <Activity className="h-4 w-4" />
-              <span>Overview</span>
+              <Activity className={`h-4 w-4 shrink-0 ${activeNav === 'dashboard' ? 'text-[#60A5FA]' : 'text-slate-400'}`} />
+              {!sidebarCollapsed && <span>Home</span>}
             </div>
           </button>
 
-          {/* 2. Orders */}
+          {/* 2. Deals / Orders */}
           <button
             onClick={() => setActiveNav('orders')}
-            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all cursor-pointer ${
+            title="Orders (Deals)"
+            className={`w-full flex items-center justify-between px-4 py-2.5 transition-all cursor-pointer border-l-[3px] ${
               activeNav === 'orders' 
-                ? 'bg-[#E8DCCF] text-neutral-950 shadow-sm font-semibold' 
-                : 'text-neutral-400 hover:text-white hover:bg-neutral-900'
+                ? 'bg-[#172130] text-white border-[#3B82F6] font-semibold' 
+                : 'text-slate-300 border-transparent hover:text-white hover:bg-white/5'
             }`}
           >
             <div className="flex items-center gap-3">
-              <ShoppingBag className="h-4 w-4" />
-              <span>Orders</span>
+              <ShoppingBag className={`h-4 w-4 shrink-0 ${activeNav === 'orders' ? 'text-[#60A5FA]' : 'text-slate-400'}`} />
+              {!sidebarCollapsed && <span>Orders (Deals)</span>}
             </div>
-            <span className="text-[11px] opacity-75 font-mono">({orders.length})</span>
+            {!sidebarCollapsed && (
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-slate-200 font-mono">
+                {orders.length}
+              </span>
+            )}
           </button>
 
-          {/* 3. Production */}
+          {/* 3. Contacts (Customers) */}
+          <button
+            onClick={() => setActiveNav('customers')}
+            title="Contacts & Leads"
+            className={`w-full flex items-center justify-between px-4 py-2.5 transition-all cursor-pointer border-l-[3px] ${
+              activeNav === 'customers' 
+                ? 'bg-[#172130] text-white border-[#3B82F6] font-semibold' 
+                : 'text-slate-300 border-transparent hover:text-white hover:bg-white/5'
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <Users className={`h-4 w-4 shrink-0 ${activeNav === 'customers' ? 'text-[#60A5FA]' : 'text-slate-400'}`} />
+              {!sidebarCollapsed && <span>Contacts</span>}
+            </div>
+          </button>
+
+          {/* Group 2: FULFILLMENT & CASES */}
+          {!sidebarCollapsed && (
+            <div className="pt-3 pb-1 px-4 text-[10px] uppercase tracking-wider text-slate-400/80 font-bold border-t border-white/10 mt-2">
+              Fulfillment &amp; Cases
+            </div>
+          )}
+
+          {/* 4. Production */}
           <button
             onClick={() => setActiveNav('production')}
-            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all cursor-pointer ${
+            title="Production Queue"
+            className={`w-full flex items-center justify-between px-4 py-2.5 transition-all cursor-pointer border-l-[3px] ${
               activeNav === 'production' 
-                ? 'bg-[#E8DCCF] text-neutral-950 shadow-sm font-semibold' 
-                : 'text-neutral-400 hover:text-white hover:bg-neutral-900'
+                ? 'bg-[#172130] text-white border-[#3B82F6] font-semibold' 
+                : 'text-slate-300 border-transparent hover:text-white hover:bg-white/5'
             }`}
           >
             <div className="flex items-center gap-3">
-              <Box className="h-4 w-4" />
-              <span>Production</span>
+              <Box className={`h-4 w-4 shrink-0 ${activeNav === 'production' ? 'text-[#60A5FA]' : 'text-slate-400'}`} />
+              {!sidebarCollapsed && <span>Production</span>}
             </div>
-            <span className="text-[11px] opacity-75 font-mono">({kpis.inProductionCount})</span>
+            {!sidebarCollapsed && (
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-slate-200 font-mono">
+                {kpis.inProductionCount}
+              </span>
+            )}
           </button>
 
-          {/* 4. Dispatch */}
+          {/* 5. Dispatch */}
           <button
             onClick={() => setActiveNav('logistics')}
-            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all cursor-pointer ${
+            title="Dispatch & Logistics"
+            className={`w-full flex items-center justify-between px-4 py-2.5 transition-all cursor-pointer border-l-[3px] ${
               activeNav === 'logistics' 
-                ? 'bg-[#E8DCCF] text-neutral-950 shadow-sm font-semibold' 
-                : 'text-neutral-400 hover:text-white hover:bg-neutral-900'
+                ? 'bg-[#172130] text-white border-[#3B82F6] font-semibold' 
+                : 'text-slate-300 border-transparent hover:text-white hover:bg-white/5'
             }`}
           >
             <div className="flex items-center gap-3">
-              <Truck className="h-4 w-4" />
-              <span>Dispatch</span>
+              <Truck className={`h-4 w-4 shrink-0 ${activeNav === 'logistics' ? 'text-[#60A5FA]' : 'text-slate-400'}`} />
+              {!sidebarCollapsed && <span>Dispatch</span>}
             </div>
-            <span className="text-[11px] opacity-75 font-mono">({kpis.readyToShipCount})</span>
+            {!sidebarCollapsed && (
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-slate-200 font-mono">
+                {kpis.readyToShipCount}
+              </span>
+            )}
           </button>
 
-          {/* 5. Exceptions */}
+          {/* 6. Exceptions */}
           <button
             onClick={() => setActiveNav('exceptions')}
-            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all cursor-pointer ${
+            title="Escalations & Exceptions"
+            className={`w-full flex items-center justify-between px-4 py-2.5 transition-all cursor-pointer border-l-[3px] ${
               activeNav === 'exceptions' 
-                ? 'bg-rose-950/80 text-rose-100 border border-rose-800 font-semibold' 
-                : 'text-neutral-400 hover:text-white hover:bg-neutral-900'
+                ? 'bg-rose-950/70 text-rose-100 border-rose-500 font-semibold' 
+                : 'text-slate-300 border-transparent hover:text-white hover:bg-white/5'
             }`}
           >
             <div className="flex items-center gap-3">
-              <AlertTriangle className={`h-4 w-4 ${exceptionOrders.length > 0 ? 'text-rose-400' : ''}`} />
-              <span>Exceptions</span>
+              <AlertTriangle className={`h-4 w-4 shrink-0 ${exceptionOrders.length > 0 ? 'text-rose-400' : 'text-slate-400'}`} />
+              {!sidebarCollapsed && <span>Exceptions</span>}
             </div>
-            {exceptionOrders.length > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-rose-600 text-white font-bold animate-pulse">
+            {!sidebarCollapsed && exceptionOrders.length > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-rose-600 text-white font-bold">
                 {exceptionOrders.length}
               </span>
             )}
           </button>
 
-          {/* Group 2: CUSTOMERS */}
-          <div className="pt-3 pb-1 px-3 text-[10px] uppercase tracking-wider text-neutral-500 font-bold border-t border-neutral-800/80 mt-2">
-            Customers
-          </div>
-
-          {/* 6. Customers */}
-          <button
-            onClick={() => setActiveNav('customers')}
-            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all cursor-pointer ${
-              activeNav === 'customers' 
-                ? 'bg-[#E8DCCF] text-neutral-950 font-semibold' 
-                : 'text-neutral-400 hover:text-white hover:bg-neutral-900'
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <Users className="h-4 w-4" />
-              <span>Customers</span>
-            </div>
-          </button>
-
-          {/* 7. Refunds & Replacements */}
+          {/* 7. Refunds & Cases */}
           <button
             onClick={() => setActiveNav('refunds')}
-            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all cursor-pointer ${
+            title="Refunds & Replacements"
+            className={`w-full flex items-center justify-between px-4 py-2.5 transition-all cursor-pointer border-l-[3px] ${
               activeNav === 'refunds' 
-                ? 'bg-[#E8DCCF] text-neutral-950 font-semibold' 
-                : 'text-neutral-400 hover:text-white hover:bg-neutral-900'
+                ? 'bg-[#172130] text-white border-[#3B82F6] font-semibold' 
+                : 'text-slate-300 border-transparent hover:text-white hover:bg-white/5'
             }`}
           >
             <div className="flex items-center gap-3">
-              <RotateCcw className="h-4 w-4" />
-              <span>Refunds & Replacements</span>
+              <RotateCcw className={`h-4 w-4 shrink-0 ${activeNav === 'refunds' ? 'text-[#60A5FA]' : 'text-slate-400'}`} />
+              {!sidebarCollapsed && <span>Refunds &amp; Cases</span>}
             </div>
-            {refundsWaitingCount > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-500 text-neutral-950 font-bold">
+            {!sidebarCollapsed && refundsWaitingCount > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-500 text-slate-950 font-bold">
                 {refundsWaitingCount}
               </span>
             )}
           </button>
 
-          {/* Group 3: CATALOG & BUSINESS */}
-          <div className="pt-3 pb-1 px-3 text-[10px] uppercase tracking-wider text-neutral-500 font-bold border-t border-neutral-800/80 mt-2">
-            Catalog & Business
-          </div>
+          {/* Group 3: CATALOG & REPORTS */}
+          {!sidebarCollapsed && (
+            <div className="pt-3 pb-1 px-4 text-[10px] uppercase tracking-wider text-slate-400/80 font-bold border-t border-white/10 mt-2">
+              Catalog &amp; Setup
+            </div>
+          )}
 
-          {/* 8. Products & Pricing */}
+          {/* 8. Products */}
           <button
             onClick={() => setActiveNav('products')}
-            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all cursor-pointer ${
+            title="Products & Pricing"
+            className={`w-full flex items-center justify-between px-4 py-2.5 transition-all cursor-pointer border-l-[3px] ${
               activeNav === 'products' 
-                ? 'bg-[#E8DCCF] text-neutral-950 font-semibold' 
-                : 'text-neutral-400 hover:text-white hover:bg-neutral-900'
+                ? 'bg-[#172130] text-white border-[#3B82F6] font-semibold' 
+                : 'text-slate-300 border-transparent hover:text-white hover:bg-white/5'
             }`}
           >
             <div className="flex items-center gap-3">
-              <Sparkles className="h-4 w-4" />
-              <span>Products & Pricing</span>
+              <Sparkles className={`h-4 w-4 shrink-0 ${activeNav === 'products' ? 'text-[#60A5FA]' : 'text-slate-400'}`} />
+              {!sidebarCollapsed && <span>Products</span>}
             </div>
-            <span className="text-[11px] opacity-75 font-mono">({productsList.length || 7})</span>
+            {!sidebarCollapsed && (
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-slate-200 font-mono">
+                {productsList.length || 7}
+              </span>
+            )}
           </button>
 
-          {/* 9. Offers & Coupons */}
+          {/* 9. Campaigns & Coupons */}
           <button
             onClick={() => setActiveNav('offers')}
-            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all cursor-pointer ${
+            title="Campaigns & Coupons"
+            className={`w-full flex items-center justify-between px-4 py-2.5 transition-all cursor-pointer border-l-[3px] ${
               activeNav === 'offers' 
-                ? 'bg-[#E8DCCF] text-neutral-950 font-semibold' 
-                : 'text-neutral-400 hover:text-white hover:bg-neutral-900'
+                ? 'bg-[#172130] text-white border-[#3B82F6] font-semibold' 
+                : 'text-slate-300 border-transparent hover:text-white hover:bg-white/5'
             }`}
           >
             <div className="flex items-center gap-3">
-              <Tag className="h-4 w-4" />
-              <span>Offers & Coupons</span>
+              <Tag className={`h-4 w-4 shrink-0 ${activeNav === 'offers' ? 'text-[#60A5FA]' : 'text-slate-400'}`} />
+              {!sidebarCollapsed && <span>Campaigns</span>}
             </div>
-            <span className="px-1.5 py-0.5 rounded text-[9px] bg-emerald-950 text-emerald-300 border border-emerald-800/50 font-semibold">
-              Meta 3-Pack
-            </span>
           </button>
 
-          {/* 10. Analytics */}
+          {/* 10. Reports & Analytics */}
           <button
             onClick={() => setActiveNav('analytics')}
-            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all cursor-pointer ${
+            title="Reports & Analytics"
+            className={`w-full flex items-center gap-3 px-4 py-2.5 transition-all cursor-pointer border-l-[3px] ${
               activeNav === 'analytics' 
-                ? 'bg-[#E8DCCF] text-neutral-950 font-semibold' 
-                : 'text-neutral-400 hover:text-white hover:bg-neutral-900'
+                ? 'bg-[#172130] text-white border-[#3B82F6] font-semibold' 
+                : 'text-slate-300 border-transparent hover:text-white hover:bg-white/5'
             }`}
           >
-            <BarChart3 className="h-4 w-4" />
-            <span>Analytics</span>
+            <BarChart3 className={`h-4 w-4 shrink-0 ${activeNav === 'analytics' ? 'text-[#60A5FA]' : 'text-slate-400'}`} />
+            {!sidebarCollapsed && <span>Reports</span>}
           </button>
 
-          {/* 11. Settings */}
+          {/* 11. Setup / Settings */}
           <button
             onClick={() => setActiveNav('settings')}
-            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all cursor-pointer ${
+            title="Setup & Settings"
+            className={`w-full flex items-center gap-3 px-4 py-2.5 transition-all cursor-pointer border-l-[3px] ${
               activeNav === 'settings' 
-                ? 'bg-[#E8DCCF] text-neutral-950 font-semibold' 
-                : 'text-neutral-400 hover:text-white hover:bg-neutral-900'
+                ? 'bg-[#172130] text-white border-[#3B82F6] font-semibold' 
+                : 'text-slate-300 border-transparent hover:text-white hover:bg-white/5'
             }`}
           >
-            <SlidersHorizontal className="h-4 w-4" />
-            <span>Settings</span>
+            <SlidersHorizontal className={`h-4 w-4 shrink-0 ${activeNav === 'settings' ? 'text-[#60A5FA]' : 'text-slate-400'}`} />
+            {!sidebarCollapsed && <span>Setup</span>}
           </button>
         </nav>
 
         {/* Footer Actions */}
-        <div className="p-4 border-t border-neutral-800/80 space-y-2">
+        <div className="p-3 border-t border-white/10 space-y-1 bg-[#1B2638]">
           <button
             onClick={() => setIsAudioEnabled(!isAudioEnabled)}
-            className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-neutral-300 hover:text-white hover:bg-neutral-900 transition-colors text-xs font-medium cursor-pointer"
+            className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/5 transition-colors text-xs font-medium cursor-pointer"
+            title="Toggle Audio Chime Alerts"
           >
             <span className="flex items-center gap-2">
               {isAudioEnabled ? (
-                <Volume2 className="h-3.5 w-3.5 text-emerald-400" />
+                <Volume2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
               ) : (
-                <VolumeX className="h-3.5 w-3.5 text-neutral-500" />
+                <VolumeX className="h-3.5 w-3.5 text-slate-500 shrink-0" />
               )}
-              <span>Audio Chime Alerts</span>
+              {!sidebarCollapsed && <span>Chime Alerts</span>}
             </span>
-            <span className={`text-[10px] font-bold ${isAudioEnabled ? 'text-emerald-400' : 'text-neutral-500'}`}>
-              {isAudioEnabled ? 'ON' : 'MUTED'}
-            </span>
+            {!sidebarCollapsed && (
+              <span className={`text-[10px] font-bold ${isAudioEnabled ? 'text-emerald-400' : 'text-slate-500'}`}>
+                {isAudioEnabled ? 'ON' : 'OFF'}
+              </span>
+            )}
           </button>
 
           <button
             onClick={onBackToHome}
-            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-neutral-400 hover:text-white hover:bg-neutral-900 transition-colors text-xs font-medium cursor-pointer"
+            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/5 transition-colors text-xs font-medium cursor-pointer"
+            title="Return to Storefront"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Return to Storefront</span>
+            <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+            {!sidebarCollapsed && <span>Exit to Storefront</span>}
           </button>
         </div>
       </aside>
@@ -1814,174 +1862,210 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
       {/* ── MAIN CONTENT WORKSPACE ───────────────────────────────────────────── */}
       <main className="flex-1 flex flex-col min-w-0 min-h-screen">
         
-        {/* Top Control Bar */}
-        <header className="bg-white border-b border-neutral-200 px-6 py-3.5 flex items-center justify-between sticky top-0 z-10 shadow-2xs">
+        {/* Top Zoho CRM Global Bar */}
+        <header className="h-14 bg-[#1B2638] text-white border-b border-[#131C2A] px-4 lg:px-6 flex items-center justify-between gap-4 sticky top-0 z-10 shadow-sm">
           
-          {/* Universal Search Bar */}
+          {/* Quick Module Tabs (Desktop) */}
+          <div className="hidden xl:flex items-center gap-1 h-full">
+            {[
+              { id: 'dashboard', label: 'Home' },
+              { id: 'orders', label: 'Orders' },
+              { id: 'customers', label: 'Contacts' },
+              { id: 'production', label: 'Production' },
+              { id: 'logistics', label: 'Dispatch' },
+              { id: 'products', label: 'Products' },
+              { id: 'analytics', label: 'Reports' }
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveNav(tab.id as any)}
+                className={`h-full px-3 text-xs font-medium transition-colors border-b-2 cursor-pointer ${
+                  activeNav === tab.id
+                    ? 'text-white border-[#3B82F6] bg-white/5'
+                    : 'text-slate-300 border-transparent hover:text-white hover:bg-white/5'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Global Zoho Search Bar */}
           <div className="flex-1 max-w-md relative">
-            <Search className="h-4 w-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
+            <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input 
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by Order ID, Customer, Phone, City or AWB..."
-              className="w-full pl-9 pr-4 py-2 bg-[#FAF8F5] border border-neutral-200 focus:border-neutral-900 rounded-xl text-xs text-neutral-900 outline-none transition-all placeholder:text-neutral-400 font-sans"
+              placeholder="Search orders, contacts, phone, city or AWB..."
+              className="w-full pl-8 pr-7 py-1.5 bg-[#2A3950] border border-[#3B4E6B] focus:border-[#60A5FA] focus:bg-[#233146] rounded-md text-xs text-white outline-none transition-all placeholder:text-slate-400 font-sans"
             />
             {searchQuery && (
               <button 
                 onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-black text-xs font-bold"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs font-bold cursor-pointer"
               >
                 ×
               </button>
             )}
           </div>
 
-          {/* Sync & Real-time Indicator Strip */}
-          <div className="flex items-center gap-4">
+          {/* Right Action Controls */}
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => { setActiveNav('products'); setIsAddProductOpen(true); }}
+              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[#2C7BE5] hover:bg-[#1E68D0] text-white text-xs font-semibold transition cursor-pointer shadow-xs"
+              title="Quick Create Product"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Create</span>
+            </button>
+
             {exceptionOrders.length > 0 && (
               <button
                 onClick={() => { setActiveNav('orders'); setOrderFilter('Exceptions'); }}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 border border-rose-200 text-rose-800 rounded-full text-xs font-semibold hover:bg-rose-100 transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 px-2.5 py-1 bg-rose-500/20 border border-rose-400/40 text-rose-200 rounded-md text-xs font-semibold hover:bg-rose-500/30 transition-colors cursor-pointer"
               >
-                <AlertCircle className="h-3.5 w-3.5 text-rose-600" />
-                <span>{exceptionOrders.length} Exception{exceptionOrders.length > 1 ? 's' : ''}</span>
+                <AlertCircle className="h-3.5 w-3.5 text-rose-400" />
+                <span>{exceptionOrders.length} Alert{exceptionOrders.length > 1 ? 's' : ''}</span>
               </button>
             )}
 
-            <div className="flex items-center gap-2 text-xs text-neutral-500 font-medium">
-              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>Live Sync 8s</span>
-              <span className="text-[11px] text-neutral-400 hidden lg:inline font-mono">
-                ({lastRefreshedAt.toLocaleTimeString()})
+            <div className="hidden md:flex items-center gap-1.5 text-[11px] text-slate-300 font-medium px-2 py-1 rounded bg-white/5 border border-white/10">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span>Live</span>
+              <span className="text-[10px] text-slate-400 font-mono hidden lg:inline">
+                {lastRefreshedAt.toLocaleTimeString()}
               </span>
             </div>
 
             <button
               onClick={() => fetchOrders()}
               disabled={isLoading}
-              className="p-2 border border-neutral-200 hover:border-neutral-400 rounded-xl text-neutral-700 hover:text-black transition-colors cursor-pointer"
-              title="Refresh data from server"
+              className="p-1.5 rounded-md bg-white/5 border border-white/10 hover:bg-white/15 text-slate-200 hover:text-white transition-colors cursor-pointer"
+              title="Refresh CRM data"
             >
-              <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin text-neutral-900' : ''}`} />
+              <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin text-[#60A5FA]' : ''}`} />
             </button>
           </div>
         </header>
 
         {/* Dynamic View Body */}
-        <div className="p-6 space-y-6 flex-1">
+        <div className="p-5 lg:p-6 space-y-5 flex-1">
 
-          {/* ════ VIEW 1: OPERATIONS OVERVIEW & EXCEPTION QUEUE ═════════════════ */}
+          {/* ════ VIEW 1: ZOHO CRM HOME OVERVIEW & PIPELINE ═════════════════════ */}
           {activeNav === 'dashboard' && (
-            <div className="space-y-6">
+            <div className="space-y-5">
               
-              {/* Dispatch Cut-off Countdown & Today's Orders Banner */}
-              <div className="bg-white border border-neutral-200 rounded-3xl p-5 shadow-2xs flex flex-wrap items-center justify-between gap-4">
+              {/* Zoho Home Header & Carrier Cut-off Strip */}
+              <div className="bg-white border border-[#E2E8F0] rounded-lg p-4 lg:p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5">
-                  <div className={`p-3 rounded-2xl ${cutoffInfo.passed ? 'bg-neutral-100 text-neutral-600' : 'bg-amber-50 text-amber-800 border border-amber-200'}`}>
-                    <Clock className="h-6 w-6" />
+                  <div className={`p-2.5 rounded-lg ${cutoffInfo.passed ? 'bg-slate-100 text-slate-600' : 'bg-blue-50 text-[#2C7BE5] border border-blue-200'}`}>
+                    <Clock className="h-5 w-5" />
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="text-[10px] uppercase font-bold tracking-wider text-neutral-500">
-                        Carrier Dispatch Desk · Cut-off 17:00 IST
+                      <span className="text-[10px] uppercase font-bold tracking-wider text-slate-500">
+                        KRIA CRM Home · Dispatch Cut-Off 17:00 IST
                       </span>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${cutoffInfo.passed ? 'bg-neutral-200 text-neutral-700' : 'bg-amber-500 text-neutral-950 animate-pulse'}`}>
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${cutoffInfo.passed ? 'bg-slate-200 text-slate-700' : 'bg-[#2C7BE5] text-white'}`}>
                         {cutoffInfo.countdown}
                       </span>
                     </div>
-                    <h3 className="font-sans text-base font-bold text-neutral-900 mt-0.5">
+                    <h3 className="font-sans text-sm lg:text-base font-bold text-slate-900 mt-0.5">
                       {cutoffInfo.label}
                     </h3>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-6 divide-x divide-neutral-200">
+                <div className="flex items-center gap-6 divide-x divide-slate-200">
                   <div className="text-right">
-                    <span className="text-[10px] uppercase font-semibold text-neutral-400 block">Today's Orders</span>
-                    <span className="text-lg font-bold text-neutral-900 tabular-nums font-mono">{kpis.todayOrdersCount}</span>
+                    <span className="text-[10px] uppercase font-semibold text-slate-400 block">Today's Deals</span>
+                    <span className="text-lg font-bold text-slate-900 tabular-nums font-mono">{kpis.todayOrdersCount}</span>
                   </div>
                   <div className="pl-6 text-right">
-                    <span className="text-[10px] uppercase font-semibold text-neutral-400 block">Today's Revenue</span>
-                    <span className="text-lg font-bold text-emerald-800 tabular-nums font-mono">₹{kpis.todayRevenue.toLocaleString('en-IN')}</span>
+                    <span className="text-[10px] uppercase font-semibold text-slate-400 block">Today's Revenue</span>
+                    <span className="text-lg font-bold text-emerald-700 tabular-nums font-mono">₹{kpis.todayRevenue.toLocaleString('en-IN')}</span>
                   </div>
                 </div>
               </div>
 
-              {/* 5 Compact KPIs Strip */}
+              {/* 5 Zoho CRM KPI Tiles */}
               <div className="grid grid-cols-2 md:grid-cols-5 gap-3.5">
                 
                 {/* 1. New Orders */}
                 <div 
                   onClick={() => { setActiveNav('orders'); setOrderFilter('Pending'); }}
-                  className="bg-white border border-neutral-200 hover:border-neutral-400 p-4 rounded-2xl shadow-2xs cursor-pointer transition-all space-y-1"
+                  className="bg-white border border-[#E2E8F0] border-t-2 border-t-amber-500 hover:border-slate-300 p-4 rounded-lg shadow-[0_1px_2px_rgba(16,24,40,0.04)] cursor-pointer transition-all space-y-1"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-neutral-500 uppercase font-semibold tracking-wider">New (Paid)</span>
-                    <span className="h-2 w-2 rounded-full bg-amber-400" />
+                    <span className="text-[11px] text-slate-500 uppercase font-semibold tracking-wider">New (Paid)</span>
+                    <span className="h-2 w-2 rounded-full bg-amber-500" />
                   </div>
-                  <div className="text-2xl font-bold text-neutral-900 tabular-nums">{kpis.newOrdersCount}</div>
-                  <div className="text-[11px] text-neutral-400 font-mono">₹{kpis.newOrdersValue} pending</div>
+                  <div className="text-2xl font-bold text-slate-900 tabular-nums">{kpis.newOrdersCount}</div>
+                  <div className="text-[11px] text-slate-400 font-mono">₹{kpis.newOrdersValue} pending</div>
                 </div>
 
                 {/* 2. In Production */}
                 <div 
                   onClick={() => { setActiveNav('production'); }}
-                  className="bg-white border border-neutral-200 hover:border-neutral-400 p-4 rounded-2xl shadow-2xs cursor-pointer transition-all space-y-1"
+                  className="bg-white border border-[#E2E8F0] border-t-2 border-t-[#2C7BE5] hover:border-slate-300 p-4 rounded-lg shadow-[0_1px_2px_rgba(16,24,40,0.04)] cursor-pointer transition-all space-y-1"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-neutral-500 uppercase font-semibold tracking-wider">In Production</span>
-                    <span className="h-2 w-2 rounded-full bg-blue-500" />
+                    <span className="text-[11px] text-slate-500 uppercase font-semibold tracking-wider">In Production</span>
+                    <span className="h-2 w-2 rounded-full bg-[#2C7BE5]" />
                   </div>
-                  <div className="text-2xl font-bold text-neutral-900 tabular-nums">{kpis.inProductionCount}</div>
-                  <div className="text-[11px] text-neutral-400">Print & assembly</div>
+                  <div className="text-2xl font-bold text-slate-900 tabular-nums">{kpis.inProductionCount}</div>
+                  <div className="text-[11px] text-slate-400">Print &amp; assembly</div>
                 </div>
 
                 {/* 3. Ready to Ship */}
                 <div 
                   onClick={() => { setActiveNav('orders'); setOrderFilter('Packed'); }}
-                  className="bg-white border border-neutral-200 hover:border-neutral-400 p-4 rounded-2xl shadow-2xs cursor-pointer transition-all space-y-1"
+                  className="bg-white border border-[#E2E8F0] border-t-2 border-t-indigo-500 hover:border-slate-300 p-4 rounded-lg shadow-[0_1px_2px_rgba(16,24,40,0.04)] cursor-pointer transition-all space-y-1"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-neutral-500 uppercase font-semibold tracking-wider">Ready to Ship</span>
+                    <span className="text-[11px] text-slate-500 uppercase font-semibold tracking-wider">Ready to Ship</span>
                     <span className="h-2 w-2 rounded-full bg-indigo-500" />
                   </div>
-                  <div className="text-2xl font-bold text-neutral-900 tabular-nums">{kpis.readyToShipCount}</div>
-                  <div className="text-[11px] text-neutral-400">Packed in boxes</div>
+                  <div className="text-2xl font-bold text-slate-900 tabular-nums">{kpis.readyToShipCount}</div>
+                  <div className="text-[11px] text-slate-400">Packed in boxes</div>
                 </div>
 
                 {/* 4. Shipped Today */}
                 <div 
                   onClick={() => { setActiveNav('orders'); setOrderFilter('Shipped'); }}
-                  className="bg-white border border-neutral-200 hover:border-neutral-400 p-4 rounded-2xl shadow-2xs cursor-pointer transition-all space-y-1"
+                  className="bg-white border border-[#E2E8F0] border-t-2 border-t-emerald-500 hover:border-slate-300 p-4 rounded-lg shadow-[0_1px_2px_rgba(16,24,40,0.04)] cursor-pointer transition-all space-y-1"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-neutral-500 uppercase font-semibold tracking-wider">Shipped Today</span>
-                    <span className="h-2 w-2 rounded-full bg-teal-500" />
+                    <span className="text-[11px] text-slate-500 uppercase font-semibold tracking-wider">Shipped Today</span>
+                    <span className="h-2 w-2 rounded-full bg-emerald-500" />
                   </div>
-                  <div className="text-2xl font-bold text-neutral-900 tabular-nums">{kpis.shippedTodayCount}</div>
-                  <div className="text-[11px] text-neutral-400">Dispatched & in-transit</div>
+                  <div className="text-2xl font-bold text-slate-900 tabular-nums">{kpis.shippedTodayCount}</div>
+                  <div className="text-[11px] text-slate-400">Dispatched &amp; in-transit</div>
                 </div>
 
                 {/* 5. Exceptions (Red) */}
                 <div 
                   onClick={() => { setActiveNav('exceptions'); }}
-                  className={`border p-4 rounded-2xl shadow-2xs cursor-pointer transition-all space-y-1 ${
+                  className={`border border-t-2 border-t-rose-500 p-4 rounded-lg shadow-[0_1px_2px_rgba(16,24,40,0.04)] cursor-pointer transition-all space-y-1 ${
                     kpis.exceptionsCount > 0 
-                      ? 'bg-rose-50/60 border-rose-200 hover:border-rose-300' 
-                      : 'bg-white border-neutral-200'
+                      ? 'bg-rose-50/70 border-rose-200 hover:border-rose-300' 
+                      : 'bg-white border-[#E2E8F0]'
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className={`text-[11px] uppercase font-semibold tracking-wider ${kpis.exceptionsCount > 0 ? 'text-rose-700' : 'text-neutral-500'}`}>
+                    <span className={`text-[11px] uppercase font-semibold tracking-wider ${kpis.exceptionsCount > 0 ? 'text-rose-700' : 'text-slate-500'}`}>
                       Exceptions
                     </span>
-                    <span className={`h-2 w-2 rounded-full ${kpis.exceptionsCount > 0 ? 'bg-rose-500 animate-ping' : 'bg-neutral-300'}`} />
+                    <span className={`h-2 w-2 rounded-full ${kpis.exceptionsCount > 0 ? 'bg-rose-500 animate-ping' : 'bg-slate-300'}`} />
                   </div>
-                  <div className={`text-2xl font-bold tabular-nums ${kpis.exceptionsCount > 0 ? 'text-rose-700' : 'text-neutral-900'}`}>
+                  <div className={`text-2xl font-bold tabular-nums ${kpis.exceptionsCount > 0 ? 'text-rose-700' : 'text-slate-900'}`}>
                     {kpis.exceptionsCount}
                   </div>
-                  <div className={`text-[11px] ${kpis.exceptionsCount > 0 ? 'text-rose-600 font-semibold' : 'text-neutral-400'}`}>
+                  <div className={`text-[11px] ${kpis.exceptionsCount > 0 ? 'text-rose-600 font-semibold' : 'text-slate-400'}`}>
                     {kpis.exceptionsCount > 0 ? 'Action required' : 'Zero blockers'}
                   </div>
                 </div>
