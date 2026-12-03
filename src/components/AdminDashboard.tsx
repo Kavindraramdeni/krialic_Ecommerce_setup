@@ -3457,8 +3457,7 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                     const rawOriginal = item.originalUrl || item.previewUrl;
                     const safeAdjusted = getSafePhotoUrl(item.previewUrl);
                     const safeOrig = getSafePhotoUrl(rawOriginal);
-                    const stages = ['pending', 'printed', 'cut', 'assembled', 'qc_passed'] as const;
-                    const currentStageIndex = stages.indexOf(item.itemStatus || 'pending');
+                    const isPacked = item.itemStatus === 'packed' || item.itemStatus === 'qc_passed';
 
                     return (
                       <div key={idx} className="border border-neutral-200/90 rounded-3xl p-4 bg-white space-y-3 shadow-xs">
@@ -3472,31 +3471,19 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                           </span>
                         </div>
 
-                        {/* Pipeline Stage Pills */}
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {stages.map((st, sIdx) => {
-                            const isPassed = sIdx < currentStageIndex || (st === 'qc_passed' && item.itemStatus === 'qc_passed');
-                            const isCurrent = item.itemStatus === st || (!item.itemStatus && st === 'pending');
-                            const label = st === 'pending' ? 'Print Q' : st === 'printed' ? 'Printed' : st === 'cut' ? 'Cut' : st === 'assembled' ? 'Assembled' : 'QC passed';
-
-                            return (
-                              <button
-                                key={st}
-                                type="button"
-                                onClick={() => handleUpdateItemStatus(selectedOrder.id, idx, st)}
-                                className={`px-2.5 py-1 rounded-full text-[10px] font-bold border transition cursor-pointer ${
-                                  isCurrent
-                                    ? 'bg-neutral-900 text-white border-neutral-900 shadow-xs'
-                                    : isPassed
-                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                    : 'bg-white text-neutral-500 border-neutral-200 hover:bg-neutral-50'
-                                }`}
-                              >
-                                {(isPassed || isCurrent) && <span className="mr-0.5">✓</span>}
-                                {label}
-                              </button>
-                            );
-                          })}
+                        {/* Single Packed Toggle */}
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleUpdateItemStatus(selectedOrder.id, idx, isPacked ? 'pending' : 'packed')}
+                            className={`px-3 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer ${
+                              isPacked
+                                ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs'
+                                : 'bg-white text-neutral-700 border-neutral-300 hover:bg-neutral-50'
+                            }`}
+                          >
+                            {isPacked ? '✓ Packed' : 'Mark as Packed'}
+                          </button>
                         </div>
 
                         {/* Side-by-Side Photo Previews (Matching Screenshot 3) */}
@@ -3889,59 +3876,20 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
 
             </div>
 
-            {/* Sticky Action Footer with Quality Check Gate */}
+            {/* Sticky Action Footer (Clear Packed Confirmation) */}
             <div className="p-4 border-t border-neutral-200 bg-[#FAF8F5] space-y-2">
-              {['Processing', 'Production', 'Quality Check'].includes(selectedOrder.status) && (() => {
-                const unpassed = (selectedOrder.cart || []).filter((it: any) => it.itemStatus !== 'qc_passed');
-                if (unpassed.length > 0) {
-                  return (
-                    <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-950 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
-                        <AlertCircle className="h-4 w-4 text-amber-700 shrink-0" />
-                        <span>{unpassed.length} of {selectedOrder.cart.length} frame(s) awaiting QC pass.</span>
-                      </div>
-                      <button
-                        onClick={async () => {
-                          for (let i = 0; i < selectedOrder.cart.length; i++) {
-                            await handleUpdateItemStatus(selectedOrder.id, i, 'qc_passed');
-                          }
-                          await handleUpdateStatus(selectedOrder.id, 'Packed', 'All items passed QC. Order marked Packed.');
-                        }}
-                        className="text-[11px] font-bold bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1 rounded-lg transition cursor-pointer"
-                      >
-                        Pass All QC & Pack →
-                      </button>
-                    </div>
-                  );
-                }
-                return null;
-              })()}
-
               <div className="flex items-center gap-2">
-                {['Pending', 'Payment Verified', 'WhatsApp Order'].includes(selectedOrder.status) && (
+                {['Pending', 'Payment Verified', 'WhatsApp Order', 'Processing', 'Production', 'Quality Check'].includes(selectedOrder.status) && (
                   <button
-                    onClick={() => handleUpdateStatus(selectedOrder.id, 'Production', 'Approved for Production.')}
-                    className="flex-1 py-3 bg-neutral-900 hover:bg-black text-white text-xs font-semibold tracking-wide rounded-xl transition shadow-md cursor-pointer"
-                  >
-                    Start Factory Production →
-                  </button>
-                )}
-
-                {['Processing', 'Production'].includes(selectedOrder.status) && (
-                  <button
-                    onClick={() => handleUpdateStatus(selectedOrder.id, 'Quality Check', 'Assembly complete. Sent to QC.')}
-                    className="flex-1 py-3 bg-purple-900 hover:bg-purple-950 text-white text-xs font-semibold tracking-wide rounded-xl transition shadow-md cursor-pointer"
-                  >
-                    Move to Quality Check (QC) →
-                  </button>
-                )}
-
-                {selectedOrder.status === 'Quality Check' && (
-                  <button
-                    onClick={() => handleUpdateStatus(selectedOrder.id, 'Packed', 'Quality verified. Order packed.')}
+                    onClick={async () => {
+                      for (let i = 0; i < (selectedOrder.cart || []).length; i++) {
+                        await handleUpdateItemStatus(selectedOrder.id, i, 'packed');
+                      }
+                      await handleUpdateStatus(selectedOrder.id, 'Packed', 'Order confirmed packed by warehouse.');
+                    }}
                     className="flex-1 py-3 bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-semibold tracking-wide rounded-xl transition shadow-md cursor-pointer"
                   >
-                    Pass QC & Mark Packed ✓
+                    Confirm Packed ✓
                   </button>
                 )}
 
@@ -3950,7 +3898,7 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                     onClick={() => handleSyncShiprocket(selectedOrder.id)}
                     className="flex-1 py-3 bg-blue-900 hover:bg-blue-950 text-white text-xs font-semibold tracking-wide rounded-xl transition shadow-md cursor-pointer"
                   >
-                    Generate Shiprocket AWB →
+                    Create Shiprocket Shipment &amp; AWB →
                   </button>
                 )}
 
