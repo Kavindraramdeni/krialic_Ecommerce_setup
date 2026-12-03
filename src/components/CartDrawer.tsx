@@ -253,13 +253,24 @@ export default function CartDrawer({
                             <Minus className="h-3 w-3" />
                           </button>
                           <input
-                            type="number"
-                            min={1}
-                            max={999}
-                            value={item.quantity}
-                            onChange={(e) => {
-                              const val = Math.max(1, parseInt(e.target.value) || 1);
-                              onUpdateQuantity(item.id, val);
+                            type="text"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            defaultValue={item.quantity}
+                            key={`${item.id}-${item.quantity}`}
+                            onBlur={(e) => {
+                              const raw = e.target.value.replace(/\D/g, '');
+                              const parsed = parseInt(raw, 10);
+                              const next = !Number.isNaN(parsed) && parsed >= 1 ? Math.min(999, parsed) : 1;
+                              e.target.value = String(next);
+                              if (next !== item.quantity) {
+                                onUpdateQuantity(item.id, next);
+                              }
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                (e.currentTarget as HTMLInputElement).blur();
+                              }
                             }}
                             className="w-12 font-mono text-xs font-bold text-center border-x border-neutral-200 outline-none bg-white py-1"
                           />

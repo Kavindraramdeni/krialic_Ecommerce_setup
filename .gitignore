@@ -11,4 +11,6 @@ data/
 *.sqlite-*
 *.db
 .antigravity/
+.user_uploaded/
+scratch/
 README.md

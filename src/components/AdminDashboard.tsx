@@ -25,6 +25,7 @@ import FullSettingsView from './admin/FullSettingsView';
 interface AdminDashboardProps {
   onBackToHome: () => void;
   adminToken: string;
+  onUnauthorized?: () => void;
 }
 
 // ── Web Audio Luxury Chime Synthesizer ───────────────────────────────────────
@@ -373,7 +374,7 @@ function getShipByDate(createdAt?: string): string {
   return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 }
 
-export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashboardProps) {
+export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorized }: AdminDashboardProps) {
   // Navigation & View State (11 Standard Operations Modules)
   const [activeNav, setActiveNav] = useState<
     'dashboard' | 'orders' | 'production' | 'logistics' | 'exceptions' | 'customers' | 'refunds' | 'products' | 'offers' | 'analytics' | 'settings' | 'b2b' | 'coupons'
@@ -486,6 +487,10 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
       const response = await fetch('/api/admin/orders', { 
         headers: { Authorization: `Bearer ${adminToken}` } 
       });
+      if (response.status === 401 || response.status === 403) {
+        onUnauthorized?.();
+        return;
+      }
       if (response.ok) {
         const data = await response.json();
         const freshOrders = data.orders || [];
@@ -599,6 +604,10 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
         body: JSON.stringify({ status: nextStatus, note: noteText })
       });
 
+      if (response.status === 401 || response.status === 403) {
+        onUnauthorized?.();
+        return;
+      }
       if (response.ok) {
         const data = await response.json();
         setOrders(prev => prev.map(o => o.id === orderId ? data.order : o));
@@ -628,6 +637,10 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
         headers: { Authorization: `Bearer ${adminToken}` }
       });
       const data = await response.json();
+      if (response.status === 401 || response.status === 403) {
+        onUnauthorized?.();
+        return;
+      }
       if (response.ok) {
         setOrders(prev => prev.map(o => o.id === orderId ? data.order : o));
         if (selectedOrder && selectedOrder.id === orderId) {
@@ -1583,6 +1596,10 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
           isTrending: editPriceForm.isTrending ? 1 : 0
         })
       });
+      if (response.status === 401 || response.status === 403) {
+        onUnauthorized?.();
+        return;
+      }
       if (response.ok) {
         await fetchProducts();
         setEditingPriceProduct(null);

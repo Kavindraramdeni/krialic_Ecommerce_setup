@@ -48,7 +48,14 @@ export default function ReturnGiftDetailPage({
   onDirectCheckout
 }: ReturnGiftDetailPageProps) {
   const [quantity, setQuantity] = useState<number>(1);
+  const [qtyInput, setQtyInput] = useState<string>('1');
   const [activeImageIndex, setActiveImageIndex] = useState<number>(0);
+
+  const applyQuantity = (next: number) => {
+    const clamped = Math.max(1, Math.min(5000, Math.floor(next) || 1));
+    setQuantity(clamped);
+    setQtyInput(String(clamped));
+  };
   const [added, setAdded] = useState<boolean>(false);
 
   // Hover-to-zoom state
@@ -326,29 +333,46 @@ export default function ReturnGiftDetailPage({
               </span>
             </div>
 
-            {/* Tiered Bulk Discount Table */}
-            <div className="rounded-2xl bg-white border border-neutral-200/90 p-4 shadow-2xs space-y-2">
+            {/* Tiered Bulk Discount Table (Clickable to select tier quantity) */}
+            <div className="rounded-2xl bg-white border border-neutral-200/90 p-4 shadow-2xs space-y-2.5">
               <div className="flex items-center justify-between text-xs font-semibold text-neutral-900">
-                <span className="uppercase tracking-wider font-mono text-[11px] text-neutral-500">Event Bulk Pricing Tiers</span>
+                <span className="uppercase tracking-wider font-mono text-[11px] text-neutral-500">Event Bulk Pricing Tiers (Tap to select)</span>
                 <span className="text-emerald-700 font-mono">Auto-applied in Bag</span>
               </div>
               <div className="grid grid-cols-4 gap-2 pt-1 text-center font-mono">
-                <div className={`p-2 rounded-xl border text-[11px] ${quantity >= 5 && quantity <= 10 ? 'bg-[#9E1B32]/10 border-[#9E1B32] font-bold text-[#9E1B32]' : 'bg-[#FAF8F5] border-neutral-200 text-neutral-600'}`}>
+                <button type="button" onClick={() => applyQuantity(5)} className={`p-2 rounded-xl border text-[11px] transition cursor-pointer ${quantity >= 5 && quantity <= 10 ? 'bg-[#9E1B32]/10 border-[#9E1B32] font-bold text-[#9E1B32]' : 'bg-[#FAF8F5] border-neutral-200 text-neutral-600 hover:border-neutral-400'}`}>
                   <div>5–10 pcs</div>
                   <div className="text-emerald-700 font-bold">10% OFF</div>
-                </div>
-                <div className={`p-2 rounded-xl border text-[11px] ${quantity >= 11 && quantity <= 25 ? 'bg-[#9E1B32]/10 border-[#9E1B32] font-bold text-[#9E1B32]' : 'bg-[#FAF8F5] border-neutral-200 text-neutral-600'}`}>
+                </button>
+                <button type="button" onClick={() => applyQuantity(11)} className={`p-2 rounded-xl border text-[11px] transition cursor-pointer ${quantity >= 11 && quantity <= 25 ? 'bg-[#9E1B32]/10 border-[#9E1B32] font-bold text-[#9E1B32]' : 'bg-[#FAF8F5] border-neutral-200 text-neutral-600 hover:border-neutral-400'}`}>
                   <div>11–25 pcs</div>
                   <div className="text-emerald-700 font-bold">20% OFF</div>
-                </div>
-                <div className={`p-2 rounded-xl border text-[11px] ${quantity >= 26 && quantity <= 50 ? 'bg-[#9E1B32]/10 border-[#9E1B32] font-bold text-[#9E1B32]' : 'bg-[#FAF8F5] border-neutral-200 text-neutral-600'}`}>
+                </button>
+                <button type="button" onClick={() => applyQuantity(26)} className={`p-2 rounded-xl border text-[11px] transition cursor-pointer ${quantity >= 26 && quantity <= 50 ? 'bg-[#9E1B32]/10 border-[#9E1B32] font-bold text-[#9E1B32]' : 'bg-[#FAF8F5] border-neutral-200 text-neutral-600 hover:border-neutral-400'}`}>
                   <div>26–50 pcs</div>
                   <div className="text-emerald-700 font-bold">30% OFF</div>
-                </div>
-                <div className={`p-2 rounded-xl border text-[11px] ${quantity >= 51 ? 'bg-[#9E1B32]/10 border-[#9E1B32] font-bold text-[#9E1B32]' : 'bg-[#FAF8F5] border-neutral-200 text-neutral-600'}`}>
+                </button>
+                <button type="button" onClick={() => applyQuantity(51)} className={`p-2 rounded-xl border text-[11px] transition cursor-pointer ${quantity >= 51 ? 'bg-[#9E1B32]/10 border-[#9E1B32] font-bold text-[#9E1B32]' : 'bg-[#FAF8F5] border-neutral-200 text-neutral-600 hover:border-neutral-400'}`}>
                   <div>51+ pcs</div>
                   <div className="text-emerald-700 font-bold">40% OFF</div>
-                </div>
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                <span className="text-[10px] font-mono text-neutral-500 mr-1">Quick Qty:</span>
+                {[1, 5, 10, 25, 50, 100].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => applyQuantity(preset)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold border transition cursor-pointer ${
+                      quantity === preset
+                        ? 'bg-[#2C7BE5] text-white border-[#2C7BE5]'
+                        : 'bg-[#FAF8F5] text-neutral-700 border-neutral-200 hover:border-neutral-400'
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -365,21 +389,35 @@ export default function ReturnGiftDetailPage({
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                    onClick={() => applyQuantity(quantity - 1)}
                     className="h-8 w-8 rounded-xl bg-neutral-100 border border-neutral-200 text-neutral-700 flex items-center justify-center hover:bg-neutral-200 cursor-pointer transition text-sm"
                   >
                     <Minus className="h-4 w-4" />
                   </button>
                   <input
-                    type="number"
-                    min={1}
-                    value={quantity}
-                    onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
-                    className="w-14 text-center font-mono text-sm font-bold bg-[#FAF8F5] border border-neutral-200 rounded-xl py-1 outline-none"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    value={qtyInput}
+                    onChange={(e) => {
+                      const raw = e.target.value.replace(/\D/g, '');
+                      setQtyInput(raw);
+                      if (raw !== '') {
+                        const parsed = parseInt(raw, 10);
+                        if (!Number.isNaN(parsed) && parsed >= 1) {
+                          setQuantity(Math.min(5000, parsed));
+                        }
+                      }
+                    }}
+                    onBlur={() => {
+                      const parsed = parseInt(qtyInput, 10);
+                      applyQuantity(!Number.isNaN(parsed) && parsed >= 1 ? parsed : 1);
+                    }}
+                    className="w-16 text-center font-mono text-sm font-bold bg-[#FAF8F5] border border-neutral-200 rounded-xl py-1 outline-none focus:border-[#2C7BE5]"
                   />
                   <button
                     type="button"
-                    onClick={() => setQuantity(quantity + 1)}
+                    onClick={() => applyQuantity(quantity + 1)}
                     className="h-8 w-8 rounded-xl bg-neutral-100 border border-neutral-200 text-neutral-700 flex items-center justify-center hover:bg-neutral-200 cursor-pointer transition text-sm"
                   >
                     <Plus className="h-4 w-4" />

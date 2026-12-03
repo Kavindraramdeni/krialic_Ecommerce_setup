@@ -86,7 +86,9 @@ export default function App() {
   const [isAdminLoggingIn, setIsAdminLoggingIn] = useState(false);
   const [adminToken, setAdminToken] = useState<string>(() => {
     try {
-      return localStorage.getItem('adminToken') || '';
+      // Clear any legacy persistent localStorage token so /admin always requires a verified active session
+      localStorage.removeItem('adminToken');
+      return sessionStorage.getItem('adminToken') || '';
     } catch {
       return '';
     }
@@ -169,10 +171,24 @@ export default function App() {
         pathLower === '/admin' ||
         pathLower === '/cms'
       ) {
-        const storedToken = localStorage.getItem('adminToken');
+        const storedToken = sessionStorage.getItem('adminToken');
         if (storedToken) {
-          setAdminToken(storedToken);
-          setCurrentView('admin');
+          fetch('/api/admin/orders', { headers: { Authorization: `Bearer ${storedToken}` } })
+            .then((res) => {
+              if (res.ok) {
+                setAdminToken(storedToken);
+                setCurrentView('admin');
+              } else {
+                sessionStorage.removeItem('adminToken');
+                setAdminToken('');
+                openAdmin();
+              }
+            })
+            .catch(() => {
+              sessionStorage.removeItem('adminToken');
+              setAdminToken('');
+              openAdmin();
+            });
         } else {
           openAdmin();
         }
@@ -320,7 +336,8 @@ export default function App() {
       }
       const data = await response.json();
       setAdminToken(data.token);
-      localStorage.setItem('adminToken', data.token);
+      sessionStorage.setItem('adminToken', data.token);
+      localStorage.removeItem('adminToken');
       setIsAdminLoginOpen(false);
       setAdminPasswordInput('');
       setCurrentView('admin');
@@ -432,11 +449,18 @@ export default function App() {
   }
 
   // Unified Operations Desk: Orders, 300 DPI Photo Inspect, Shiprocket, Label & GST Invoice
-  if (currentView === 'admin' || currentView === 'cms') {
+  if ((currentView === 'admin' || currentView === 'cms') && adminToken) {
     return (
       <AdminDashboard 
         onBackToHome={() => setCurrentView('home')}
         adminToken={adminToken}
+        onUnauthorized={() => {
+          sessionStorage.removeItem('adminToken');
+          localStorage.removeItem('adminToken');
+          setAdminToken('');
+          setCurrentView('home');
+          openAdmin();
+        }}
       />
     );
   }
