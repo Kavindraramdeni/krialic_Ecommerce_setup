@@ -1508,30 +1508,54 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
     setIsSavingSettings(true);
     setSettingsSuccessMessage(null);
     try {
+      const payload = {
+        ...businessSettings,
+        shipping_free_threshold: Number(businessSettings.shipping_free_threshold) || 699,
+        flat_shipping_rate: Number(businessSettings.flat_shipping_rate) || 60,
+        meta_launch_offer_enabled: businessSettings.meta_launch_offer_enabled !== false && businessSettings.meta_launch_offer_enabled !== 'false',
+        bundle_3_price: Number(businessSettings.bundle_3_price) || 799,
+        bundle_3_free_shipping: businessSettings.bundle_3_free_shipping !== false && businessSettings.bundle_3_free_shipping !== 'false',
+      };
+
       const response = await fetch('/api/admin/settings', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${adminToken}`
         },
-        body: JSON.stringify({
-          shipping_free_threshold: Number(businessSettings.shipping_free_threshold) || 699,
-          flat_shipping_rate: Number(businessSettings.flat_shipping_rate) || 60,
-          meta_launch_offer_enabled: businessSettings.meta_launch_offer_enabled !== false,
-          bundle_3_price: Number(businessSettings.bundle_3_price) || 799,
-          bundle_3_free_shipping: businessSettings.bundle_3_free_shipping !== false,
-          company_name: businessSettings.company_name,
-          support_phone: businessSettings.support_phone,
-          support_email: businessSettings.support_email,
-          gstin: businessSettings.gstin,
-        })
+        body: JSON.stringify(payload)
       });
-      if (response.ok) {
-        setSettingsSuccessMessage('Promotion & Shipping settings saved to live system!');
-        setTimeout(() => setSettingsSuccessMessage(null), 4000);
-      } else {
-        alert('Failed to save settings.');
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.error || 'Failed to save business settings.');
       }
+      const savedData = await response.json();
+      if (savedData?.settings) {
+        setBusinessSettings((prev: any) => ({ ...prev, ...savedData.settings }));
+      }
+
+      // Also persist warehouse/pickup node if populated
+      if (warehouseForm && (warehouseForm.address1 || warehouseForm.address) && warehouseForm.city && warehouseForm.state && warehouseForm.pincode) {
+        const whRes = await fetch('/api/admin/warehouses', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminToken}`
+          },
+          body: JSON.stringify(warehouseForm)
+        });
+        if (!whRes.ok) {
+          const whErr = await whRes.json().catch(() => ({}));
+          throw new Error(whErr.error || 'Settings saved, but warehouse update failed.');
+        }
+        const whData = await whRes.json();
+        if (whData?.warehouse) {
+          setWarehouseForm(whData.warehouse);
+        }
+      }
+
+      setSettingsSuccessMessage('All studio settings & warehouse configuration saved to live database!');
+      setTimeout(() => setSettingsSuccessMessage(null), 4000);
     } catch (err: any) {
       alert('Error updating settings: ' + err.message);
     } finally {

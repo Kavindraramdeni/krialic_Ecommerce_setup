@@ -79,7 +79,7 @@ export default function FullSettingsView({
         body: JSON.stringify({ targetEmail: businessSettings.support_email })
       });
       const data = await res.json();
-      setTestResult({ message: data.message || 'Dispatched test notification.', ok: true });
+      setTestResult({ message: data.message || data.error || 'Failed test email dispatch', ok: res.ok && data.success !== false });
     } catch (e: any) {
       setTestResult({ message: e.message || 'Failed test email dispatch', ok: false });
     } finally {

@@ -3058,25 +3058,70 @@ app.get("/api/admin/system/health", requireAdmin, async (_req, res) => {
 });
 
 app.post("/api/admin/system/test-razorpay", requireAdmin, async (_req, res) => {
-  const keyId = process.env.RAZORPAY_KEY_ID;
-  const keySecret = process.env.RAZORPAY_KEY_SECRET;
+  const keyId = (process.env.RAZORPAY_KEY_ID || "").trim().replace(/['"]/g, "");
+  const keySecret = (process.env.RAZORPAY_KEY_SECRET || "").trim().replace(/['"]/g, "");
   if (!keyId || !keySecret) {
     return res.status(400).json({ success: false, error: "Razorpay credentials not set in environment." });
   }
-  return res.json({ success: true, message: `Razorpay credentials active for Key ID: ${keyId.slice(0, 8)}...` });
+  try {
+    const authString = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
+    const rzpRes = await fetch("https://api.razorpay.com/v1/orders?count=1", {
+      method: "GET",
+      headers: { Authorization: `Basic ${authString}` }
+    });
+    if (!rzpRes.ok) {
+      const errText = await rzpRes.text();
+      return res.status(rzpRes.status).json({ success: false, error: `Razorpay API rejected credentials (${rzpRes.status}): ${errText}` });
+    }
+    return res.json({ success: true, message: `Live Razorpay API verified (${keyId.slice(0, 12)}...).` });
+  } catch (err: any) {
+    return res.status(502).json({ success: false, error: `Razorpay network error: ${err.message}` });
+  }
 });
 
 app.post("/api/admin/system/test-shiprocket", requireAdmin, async (_req, res) => {
-  const email = process.env.SHIPROCKET_API_USER || process.env.SHIPROCKET_EMAIL;
-  if (!email) {
-    return res.status(400).json({ success: false, error: "Shiprocket API user not set in settings." });
+  const email = (process.env.SHIPROCKET_API_USER || process.env.SHIPROCKET_EMAIL || "").trim();
+  const password = (process.env.SHIPROCKET_API_PASSWORD || process.env.SHIPROCKET_PASSWORD || "").trim();
+  if (!email || !password) {
+    return res.status(400).json({ success: false, error: "Shiprocket API email or password not set in environment." });
   }
-  return res.json({ success: true, message: `Shiprocket API account configured for ${email}.` });
+  try {
+    const token = await getShiprocketToken();
+    if (!token) {
+      return res.status(401).json({ success: false, error: `Shiprocket authentication failed for ${email}.` });
+    }
+    return res.json({ success: true, message: `Live Shiprocket API authenticated for ${email}.` });
+  } catch (err: any) {
+    return res.status(502).json({ success: false, error: `Shiprocket network error: ${err.message}` });
+  }
 });
 
 app.post("/api/admin/system/test-email", requireAdmin, async (req, res) => {
-  const { targetEmail } = req.body;
-  return res.json({ success: true, message: `Test dispatch alert queued to ${targetEmail || 'owner'}. Notification channel active.` });
+  const { targetEmail } = req.body || {};
+  const resendApiKey = (process.env.RESEND_API_KEY || "").trim();
+  if (!resendApiKey) {
+    return res.status(400).json({ success: false, error: "RESEND_API_KEY is not configured in environment. Email notifications are inactive." });
+  }
+  const toEmail = (targetEmail || "kriatechgroup@gmail.com").trim();
+  try {
+    const mailRes = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${resendApiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: "KRIA TECH <orders@kriatech.in>",
+        to: [toEmail],
+        subject: "KRIA Studio — Production Notification Test",
+        html: "<p>This is a live test notification from KRIA Studio CRM.</p>"
+      })
+    });
+    if (!mailRes.ok) {
+      const errText = await mailRes.text();
+      return res.status(mailRes.status).json({ success: false, error: `Resend API error (${mailRes.status}): ${errText}` });
+    }
+    return res.json({ success: true, message: `Test email dispatched via Resend to ${toEmail}.` });
+  } catch (err: any) {
+    return res.status(502).json({ success: false, error: `Resend network error: ${err.message}` });
+  }
 });
 
 app.get("/api/admin/export/orders.csv", requireAdmin, async (_req, res) => {
