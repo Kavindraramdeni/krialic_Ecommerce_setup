@@ -3174,6 +3174,49 @@ app.post("/api/admin/orders/:id/notes", requireAdmin, async (req, res) => {
   }
 });
 
+// ── Update Shipping Coordinates & Resolve Address Exceptions ─────────────────
+app.patch("/api/admin/orders/:id/shipping", requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { pincode, phone, address, city, state, resolveException } = req.body || {};
+    const allOrders = await DB.getOrders();
+    const order = allOrders.find((o: any) => o.id === id);
+    if (!order) return res.status(404).json({ error: "Order not found." });
+
+    const cleanPin = pincode !== undefined ? String(pincode).replace(/\D/g, "").slice(0, 6) : (order.shippingDetails?.pincode || "");
+    const cleanPhone = phone !== undefined ? String(phone).trim() : (order.shippingDetails?.phone || "");
+    if (cleanPin && cleanPin.length !== 6) {
+      return res.status(400).json({ error: "PIN code must be 6 digits." });
+    }
+
+    order.shippingDetails = {
+      ...(order.shippingDetails || {}),
+      pincode: cleanPin,
+      phone: cleanPhone,
+      ...(address !== undefined ? { address: String(address).trim() } : {}),
+      ...(city !== undefined ? { city: String(city).trim() } : {}),
+      ...(state !== undefined ? { state: String(state).trim() } : {})
+    };
+
+    if (resolveException && order.status === "Exception" && cleanPin.length === 6 && cleanPhone) {
+      order.status = "Production";
+    }
+
+    order.history = order.history || [];
+    order.history.push({
+      status: order.status,
+      actor: "Admin",
+      timestamp: new Date().toISOString(),
+      note: `Updated delivery details (PIN: ${cleanPin || "—"}, Phone: ${cleanPhone || "—"})${resolveException ? " and resolved address exception." : "."}`
+    });
+
+    await DB.updateOrder(order);
+    return res.json({ success: true, order });
+  } catch (err: any) {
+    return res.status(500).json({ error: err.message || "Failed to update shipping details." });
+  }
+});
+
 // ── Process Refund (Razorpay / Audit Trail) ──────────────────────────────────
 app.post("/api/admin/orders/:id/refund", requireAdmin, async (req, res) => {
   try {

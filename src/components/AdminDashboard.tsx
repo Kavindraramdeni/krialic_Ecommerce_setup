@@ -423,6 +423,8 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
   const [orderInternalNote, setOrderInternalNote] = useState('');
   const [isAddingNote, setIsAddingNote] = useState(false);
   const [editingPriceProduct, setEditingPriceProduct] = useState<any | null>(null);
+  const [exceptionFixForm, setExceptionFixForm] = useState<{ pincode: string; phone: string; address: string }>({ pincode: '', phone: '', address: '' });
+  const [isFixingException, setIsFixingException] = useState(false);
   const [editPriceForm, setEditPriceForm] = useState<{ price: number; originalPrice: number; stock: number; isTrending: boolean }>({ price: 0, originalPrice: 0, stock: 100, isTrending: true });
   const [isAddProductOpen, setIsAddProductOpen] = useState(false);
   const [catalogCategoryFilter, setCatalogCategoryFilter] = useState<'all' | 'frames' | 'gifts'>('all');
@@ -1583,7 +1585,48 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
 
   const openDrawerForOrder = (order: any) => {
     setSelectedOrder(order);
+    setExceptionFixForm({
+      pincode: order.shippingDetails?.pincode || '',
+      phone: order.shippingDetails?.phone || '',
+      address: order.shippingDetails?.address || ''
+    });
     setIsDrawerOpen(true);
+  };
+
+  const handleResolveShippingException = async (orderId: string) => {
+    const cleanPin = exceptionFixForm.pincode.replace(/\D/g, '');
+    if (cleanPin.length !== 6) {
+      alert('Please enter a valid 6-digit destination PIN code.');
+      return;
+    }
+    if (!exceptionFixForm.phone.trim()) {
+      alert('Please enter a customer phone number.');
+      return;
+    }
+    setIsFixingException(true);
+    try {
+      const res = await fetch(`/api/admin/orders/${orderId}/shipping`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+        body: JSON.stringify({
+          pincode: cleanPin,
+          phone: exceptionFixForm.phone.trim(),
+          address: exceptionFixForm.address.trim(),
+          resolveException: true
+        })
+      });
+      const data = await res.json();
+      if (res.ok && data.order) {
+        setOrders(prev => prev.map(o => o.id === orderId ? data.order : o));
+        setSelectedOrder(data.order);
+      } else {
+        alert(data.error || 'Failed to resolve exception.');
+      }
+    } catch (e: any) {
+      alert(e.message || 'Error updating shipping details.');
+    } finally {
+      setIsFixingException(false);
+    }
   };
 
   // Catalog Handlers
@@ -2614,13 +2657,8 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                               </td>
 
                               <td className="py-3 px-3">
-                                <div className="flex items-center gap-1.5 font-mono font-bold text-neutral-900 flex-wrap">
+                                <div className="flex items-center gap-1.5 font-mono font-bold text-neutral-900">
                                   <span>#{order.id}</span>
-                                  {String(order.id).startsWith('TEST-') && (
-                                    <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-[9px] font-bold uppercase tracking-wider">
-                                      TEST DATA
-                                    </span>
-                                  )}
                                   <button
                                     onClick={(e) => { e.stopPropagation(); handleCopy(order.id, `ord-${order.id}`); }}
                                     className="text-neutral-400 hover:text-black"
@@ -2632,16 +2670,24 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                                     <span className="text-[9px] text-emerald-600 font-bold font-sans">Copied!</span>
                                   )}
                                 </div>
-                                <div className="text-[11px] text-neutral-400 mt-0.5">
-                                  {new Date(order.createdAt).toLocaleDateString('en-IN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                                <div className="flex items-center gap-1.5 text-[11px] text-neutral-400 mt-0.5">
+                                  <span>{new Date(order.createdAt).toLocaleDateString('en-IN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+                                  {String(order.id).startsWith('TEST-') && (
+                                    <span className="px-1 py-0.2 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[9px] font-medium">
+                                      Test
+                                    </span>
+                                  )}
                                 </div>
                               </td>
 
                               <td className="py-3 px-3">
-                                <div className="font-medium text-neutral-900">{order.shippingDetails?.fullName || 'Customer'}</div>
-                                <div className="text-[11px] text-neutral-400 flex items-center gap-1">
-                                  <MapPin className="h-2.5 w-2.5" />
-                                  <span>{order.shippingDetails?.city || 'Unknown'}{order.shippingDetails?.pincode ? `, ${order.shippingDetails.pincode}` : ' · Missing PIN'}</span>
+                                <div className="font-semibold text-neutral-900">{order.shippingDetails?.fullName || 'Customer'}</div>
+                                <div className="text-[11px] text-neutral-500 flex items-center gap-1 mt-0.5">
+                                  <MapPin className="h-2.5 w-2.5 shrink-0" />
+                                  <span>
+                                    {order.shippingDetails?.city || 'Unknown'}
+                                    {order.shippingDetails?.pincode ? `, ${order.shippingDetails.pincode}` : <span className="text-rose-600 font-medium"> · Missing PIN</span>}
+                                  </span>
                                 </div>
                               </td>
 
@@ -2694,62 +2740,33 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                                 {(() => {
                                   const hasAwb = Boolean(order.trackingNumber && order.trackingNumber !== 'UNASSIGNED' && order.trackingNumber !== 'PENDING');
                                   const shipId = order.shipmentId || '';
-                                  const isTest = Boolean(order.isTest || String(order.id).startsWith('TEST-'));
                                   const isPickup = hasAwb && Boolean(order.pickupScheduled);
                                   let stateLabel = 'Not Created';
-                                  if (order.status === 'Cancelled') stateLabel = 'Cancelled';
-                                  else if (order.status === 'Refund Requested' || order.status === 'Refunded') stateLabel = 'Refund Pending';
-                                  else if (order.status === 'Exception') stateLabel = 'Exception';
-                                  else if (order.status === 'Delivered') stateLabel = 'Delivered';
-                                  else if (order.status === 'Out for Delivery') stateLabel = 'Out for Delivery';
-                                  else if (order.status === 'Shipped') stateLabel = 'Shipped';
-                                  else if (isPickup) stateLabel = 'Pickup Scheduled';
-                                  else if (hasAwb) stateLabel = 'AWB Assigned';
-                                  else if (shipId) stateLabel = 'Shipment Created';
-
-                                  if (hasAwb) {
-                                    return (
-                                      <div className="space-y-0.5">
-                                        <div className="flex items-center gap-1.5 flex-wrap">
-                                          <span className="text-[10px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
-                                            {stateLabel}
-                                          </span>
-                                          {isTest && (
-                                            <span className="text-[9px] font-bold text-amber-900 bg-amber-100 border border-amber-300 px-1 py-0.5 rounded uppercase">
-                                              TEST ORDER
-                                            </span>
-                                          )}
-                                        </div>
-                                        <div className="font-mono font-bold text-neutral-900 text-[11px]">
-                                          {order.trackingNumber}
-                                        </div>
-                                        <div className="text-[10px] text-teal-700 font-medium">
-                                          {order.courierName || 'Shiprocket'}{shipId ? ` · Shipment ID: ${shipId}` : ''}
-                                        </div>
-                                      </div>
-                                    );
-                                  }
-
-                                  if (shipId) {
-                                    return (
-                                      <div className="space-y-0.5">
-                                        <span className="text-[10px] font-semibold text-blue-800 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded inline-block">
-                                          {stateLabel}
-                                        </span>
-                                        <div className="text-[10px] font-mono text-neutral-600">
-                                          Shipment ID: {shipId} · AWB Pending
-                                        </div>
-                                      </div>
-                                    );
-                                  }
+                                  let badgeTone = 'bg-neutral-100 text-neutral-600 border-neutral-200';
+                                  if (order.status === 'Cancelled') { stateLabel = 'Cancelled'; badgeTone = 'bg-neutral-100 text-neutral-600 border-neutral-200'; }
+                                  else if (order.status === 'Refund Requested' || order.status === 'Refunded') { stateLabel = 'Refund Pending'; badgeTone = 'bg-orange-50 text-orange-800 border-orange-200'; }
+                                  else if (order.status === 'Exception') { stateLabel = 'Exception'; badgeTone = 'bg-rose-50 text-rose-700 border-rose-200'; }
+                                  else if (order.status === 'Delivered') { stateLabel = 'Delivered'; badgeTone = 'bg-emerald-50 text-emerald-800 border-emerald-200'; }
+                                  else if (order.status === 'Out for Delivery') { stateLabel = 'Out for Delivery'; badgeTone = 'bg-blue-50 text-blue-700 border-blue-200'; }
+                                  else if (order.status === 'Shipped') { stateLabel = 'Shipped'; badgeTone = 'bg-blue-50 text-blue-700 border-blue-200'; }
+                                  else if (isPickup) { stateLabel = 'Pickup Scheduled'; badgeTone = 'bg-blue-50 text-blue-700 border-blue-200'; }
+                                  else if (hasAwb) { stateLabel = 'AWB Assigned'; badgeTone = 'bg-emerald-50 text-emerald-800 border-emerald-200'; }
+                                  else if (shipId) { stateLabel = 'Shipment Created'; badgeTone = 'bg-purple-50 text-purple-800 border-purple-200'; }
 
                                   return (
-                                    <div className="space-y-0.5">
-                                      <div className="text-[11px] font-semibold text-neutral-600">
+                                    <div className="space-y-1">
+                                      <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold border ${badgeTone}`}>
                                         {stateLabel}
+                                      </span>
+                                      <div className={`font-mono text-[11px] font-bold ${hasAwb ? 'text-neutral-900' : 'text-neutral-400 font-normal'}`}>
+                                        {hasAwb ? order.trackingNumber : (shipId ? 'AWB Pending' : 'No AWB')}
                                       </div>
-                                      <div className="text-[10px] text-neutral-400">
-                                        No shipment ID · No AWB · No courier
+                                      <div className="text-[10px] text-neutral-500">
+                                        {hasAwb
+                                          ? `${order.courierName || 'Shiprocket'}${shipId ? ` · ${shipId}` : ''}`
+                                          : shipId
+                                          ? `Shipment ID: ${shipId}`
+                                          : 'No shipment ID · No courier'}
                                       </div>
                                     </div>
                                   );
@@ -4154,8 +4171,44 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                       }
                       if (st === 'Exception') {
                         return (
-                          <div className="w-full py-2.5 px-3 bg-rose-50 text-rose-800 text-center text-xs font-semibold rounded-xl border border-rose-200">
-                            Address / Exception Blocker — Update customer details or add resolution note below before creating shipment.
+                          <div className="space-y-2.5 bg-rose-50 border border-rose-200 rounded-xl p-3">
+                            <div className="text-xs font-bold text-rose-800">
+                              Exception: {!selectedOrder.shippingDetails?.pincode || !selectedOrder.shippingDetails?.phone
+                                ? 'Missing destination PIN code or phone number (shipment creation disabled)'
+                                : 'Requires operational resolution before dispatch'}
+                            </div>
+                            <div className="grid grid-cols-2 gap-2">
+                              <input
+                                type="text"
+                                maxLength={6}
+                                placeholder="6-digit PIN"
+                                value={exceptionFixForm.pincode}
+                                onChange={(e) => setExceptionFixForm({ ...exceptionFixForm, pincode: e.target.value.replace(/\D/g, '') })}
+                                className="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white text-xs font-mono outline-none focus:border-[#2C7BE5]"
+                              />
+                              <input
+                                type="text"
+                                placeholder="Phone number"
+                                value={exceptionFixForm.phone}
+                                onChange={(e) => setExceptionFixForm({ ...exceptionFixForm, phone: e.target.value })}
+                                className="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white text-xs font-mono outline-none focus:border-[#2C7BE5]"
+                              />
+                            </div>
+                            <input
+                              type="text"
+                              placeholder="Street address"
+                              value={exceptionFixForm.address}
+                              onChange={(e) => setExceptionFixForm({ ...exceptionFixForm, address: e.target.value })}
+                              className="w-full px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white text-xs outline-none focus:border-[#2C7BE5]"
+                            />
+                            <button
+                              type="button"
+                              disabled={isFixingException}
+                              onClick={() => handleResolveShippingException(selectedOrder.id)}
+                              className="w-full py-2 bg-[#2C7BE5] hover:bg-[#1E68D0] disabled:opacity-60 text-white text-xs font-bold rounded-full transition cursor-pointer shadow-xs"
+                            >
+                              {isFixingException ? 'Saving...' : 'Resolve Exception & Save PIN'}
+                            </button>
                           </div>
                         );
                       }
