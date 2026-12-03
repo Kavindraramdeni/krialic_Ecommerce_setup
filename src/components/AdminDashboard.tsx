@@ -1504,45 +1504,32 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
     return orders.filter(o => o.status === 'Refunded' || o.id.startsWith('KRIA-REP-')).length;
   }, [orders]);
 
-  // ── Exceptions Detection (Action Required vs Review Required) ───────────────
+  // ── Exceptions Detection (Single Source of Truth: Actionable Blockers Only) ─
   const exceptionOrders = useMemo(() => {
     return orders.filter(o => {
+      if (['Cancelled', 'Refunded', 'Refund Requested'].includes(o.status)) return false;
       const isUnverifiedPayment = o.status === 'Pending' && !o.transactionId;
       const isIncompleteAddress = !o.shippingDetails?.pincode || !o.shippingDetails?.phone;
-      const isReviewStatus = o.status === 'Cancelled' || o.status === 'Refunded' || o.status === 'Refund Requested';
       const isExplicitException = o.status === 'Exception';
-      return isUnverifiedPayment || isIncompleteAddress || isReviewStatus || isExplicitException;
+      return isUnverifiedPayment || isIncompleteAddress || isExplicitException;
     }).map(o => {
       let reason = 'Address or fulfillment check required';
-      let severity: 'high' | 'medium' | 'low' = 'medium';
-      let exceptionCategory: 'action' | 'review' = 'action';
+      let severity: 'high' | 'medium' | 'low' = 'high';
 
       if (o.status === 'Pending' && !o.transactionId) {
         reason = 'Payment unverified · Awaiting Razorpay confirmation';
-        severity = 'high';
-        exceptionCategory = 'action';
       } else if (!o.shippingDetails?.pincode || !o.shippingDetails?.phone) {
         reason = !o.shippingDetails?.pincode
           ? 'Missing destination PIN code'
           : 'Missing customer phone number';
-        severity = 'high';
-        exceptionCategory = 'action';
       } else if (o.status === 'Exception') {
         reason = 'Shipment / address exception · Action required';
-        severity = 'high';
-        exceptionCategory = 'action';
-      } else if (o.status === 'Cancelled' || o.status === 'Refunded' || o.status === 'Refund Requested') {
-        reason = o.status === 'Refund Requested'
-          ? 'Refund requested · Review claim'
-          : `Order ${o.status} · Review record`;
-        severity = 'low';
-        exceptionCategory = 'review';
       }
-      return { ...o, exceptionReason: reason, exceptionSeverity: severity, exceptionCategory };
+      return { ...o, exceptionReason: reason, exceptionSeverity: severity, exceptionCategory: 'action' as const };
     });
   }, [orders]);
 
-  // ── 5 KPIs Computation (Exclude Test Orders from Business Metrics) ───────────
+  // ── 5 KPIs Computation (Revenue strictly real; pipeline shows real or Test Mode) ─
   const realOrders = useMemo(
     () => orders.filter(o => !o.isTest && !String(o.id).startsWith('TEST-')),
     [orders]
@@ -1550,10 +1537,14 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
 
   const kpis = useMemo(() => {
     const todayStr = new Date().toDateString();
-    const newOrders = realOrders.filter(o => ['Pending', 'Payment Verified', 'WhatsApp Order'].includes(o.status));
-    const inProduction = realOrders.filter(o => ['Processing', 'Production', 'Quality Check'].includes(o.status));
-    const readyToShip = realOrders.filter(o => o.status === 'Packed');
-    const shippedToday = realOrders.filter(o => {
+    const pipelineSource = realOrders.length > 0 ? realOrders : orders;
+    const newOrders = pipelineSource.filter(o => ['Pending', 'Payment Verified', 'WhatsApp Order'].includes(o.status));
+    const inProduction = pipelineSource.filter(o => ['Processing', 'Production', 'Quality Check'].includes(o.status));
+    const readyToShip = pipelineSource.filter(o => o.status === 'Packed');
+    const shippedToday = pipelineSource.filter(o => {
+      if (realOrders.length === 0) {
+        return ['Shipped', 'Out for Delivery', 'Delivered'].includes(o.status);
+      }
       const shippedHist = (o.history || []).find((h: any) =>
         ['Shipped', 'Courier Pickup Confirmed'].includes(String(h.status || ''))
       );
@@ -1570,15 +1561,18 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
 
     return {
       newOrdersCount: newOrders.length,
-      newOrdersValue: newOrders.reduce((s, o) => s + (o.grandTotal || 0), 0),
+      newOrdersValue: realOrders.length > 0 ? newOrders.reduce((s, o) => s + (o.grandTotal || 0), 0) : 0,
       inProductionCount: inProduction.length,
       readyToShipCount: readyToShip.length,
       shippedTodayCount: shippedToday.length,
-      exceptionsCount: exceptionOrders.filter(o => !o.isTest && !String(o.id).startsWith('TEST-') && o.exceptionCategory === 'action').length,
+      exceptionsCount: realOrders.length > 0
+        ? exceptionOrders.filter(o => !o.isTest && !String(o.id).startsWith('TEST-')).length
+        : exceptionOrders.length,
       todayRevenue,
-      todayOrdersCount: todayOrders.length
+      todayOrdersCount: todayOrders.length,
+      isTestModeOnly: realOrders.length === 0 && orders.length > 0
     };
-  }, [realOrders, exceptionOrders]);
+  }, [realOrders, orders, exceptionOrders]);
 
   // ── Filtered & Sorted Orders Workspace ──────────────────────────────────────
   const orderFilterCounts = useMemo(() => {

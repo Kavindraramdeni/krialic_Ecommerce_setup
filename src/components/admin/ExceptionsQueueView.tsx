@@ -21,11 +21,12 @@ export default function ExceptionsQueueView({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  // Derive comprehensive exceptions list from orders
+  // Derive deduplicated exceptions list from orders (1 primary exception per order)
   const exceptions = useMemo(() => {
     const list: any[] = [];
 
     for (const o of orders) {
+      if (['Cancelled', 'Refunded', 'Refund Requested'].includes(o.status)) continue;
       const createdAt = new Date(o.createdAt || Date.now()).getTime();
       const ageHours = Math.round((Date.now() - createdAt) / (1000 * 60 * 60));
       const customerName = o.shippingDetails?.fullName || o.shippingDetails?.name || 'Customer';
@@ -38,14 +39,15 @@ export default function ExceptionsQueueView({
           orderId: o.id,
           order: o,
           type: 'waiting_customer',
-          label: 'Incomplete Delivery Address',
+          label: !o.shippingDetails?.pincode ? 'Missing Destination PIN Code' : 'Incomplete Delivery Address / Phone',
           severity: 'high',
           age: `${ageHours}h ago`,
           ageHours,
-          suggestedAction: 'Contact customer on WhatsApp to request complete pin code & street name.',
+          suggestedAction: 'Open order drawer to enter valid 6-digit PIN & phone number.',
           customerName,
           phone
         });
+        continue;
       }
 
       // 2. Unverified payment
@@ -63,6 +65,7 @@ export default function ExceptionsQueueView({
           customerName,
           phone
         });
+        continue;
       }
 
       // 3. Explicit order exception status
@@ -76,10 +79,11 @@ export default function ExceptionsQueueView({
           severity: 'high',
           age: `${ageHours}h ago`,
           ageHours,
-          suggestedAction: 'Open order drawer to fix missing PIN/address or resolve shipping blocker.',
+          suggestedAction: 'Open order drawer to resolve shipping or address blocker.',
           customerName,
           phone
         });
+        continue;
       }
 
       // 4. Overdue unfulfilled order (> 48 hours)
@@ -97,42 +101,29 @@ export default function ExceptionsQueueView({
           customerName,
           phone
         });
+        continue;
       }
 
       // 5. Low-res photo or face crop flags in cart items
       if (Array.isArray(o.cart)) {
-        o.cart.forEach((item: any, idx: number) => {
-          if (item.flaggedForLowRes) {
-            list.push({
-              id: `${o.id}-lowres-${idx}`,
-              orderId: o.id,
-              order: o,
-              type: 'low_resolution',
-              label: `Low Resolution Photo (Frame ${idx + 1})`,
-              severity: 'medium',
-              age: `${ageHours}h ago`,
-              ageHours,
-              suggestedAction: 'Request high-res uncompressed image from customer.',
-              customerName,
-              phone
-            });
-          }
-          if (item.flaggedForFaceCrop) {
-            list.push({
-              id: `${o.id}-facecrop-${idx}`,
-              orderId: o.id,
-              order: o,
-              type: 'face_edge',
-              label: `Face Cutoff Risk (Frame ${idx + 1})`,
-              severity: 'high',
-              age: `${ageHours}h ago`,
-              ageHours,
-              suggestedAction: 'Use CMS Crop Editor to widen safe margin or print Raw Original.',
-              customerName,
-              phone
-            });
-          }
-        });
+        const flaggedItem = o.cart.find((item: any) => item.flaggedForLowRes || item.flaggedForFaceCrop);
+        if (flaggedItem) {
+          list.push({
+            id: `${o.id}-photo`,
+            orderId: o.id,
+            order: o,
+            type: flaggedItem.flaggedForLowRes ? 'low_resolution' : 'face_edge',
+            label: flaggedItem.flaggedForLowRes ? 'Low Resolution Photo' : 'Face Cutoff Risk',
+            severity: flaggedItem.flaggedForLowRes ? 'medium' : 'high',
+            age: `${ageHours}h ago`,
+            ageHours,
+            suggestedAction: flaggedItem.flaggedForLowRes
+              ? 'Request high-res uncompressed image from customer.'
+              : 'Use CMS Crop Editor to widen safe margin or print Raw Original.',
+            customerName,
+            phone
+          });
+        }
       }
     }
 
