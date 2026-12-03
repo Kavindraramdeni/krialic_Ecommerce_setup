@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+html {
+  scroll-behavior: smooth;
+}
+
 @theme {
   --font-sans: "Plus Jakarta Sans", "Inter", sans-serif;
   --font-serif: "Cormorant Garamond", serif;

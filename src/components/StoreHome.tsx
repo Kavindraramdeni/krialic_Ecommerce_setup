@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   ArrowRight, ShieldCheck, Truck, Sparkles, Star, Plus, Minus, 
   Check, Gift, Heart, Eye, CheckCircle2 
@@ -43,6 +43,27 @@ export default function StoreHome({
   const [addedIds, setAddedIds] = useState<Record<string, boolean>>({});
   const [openFaq, setOpenFaq] = useState<number | null>(null);
 
+  // Full-screen Hero auto-transition (every 2 seconds) between Landing image & Statement Grande preview image
+  const heroImages = [
+    { src: '/images/Landingprofile.png', alt: 'KRIA luxury acrylic magnetic photo frame' },
+    { src: SHAPE_SAMPLE_IMAGES.grande || '/images/acrylic_magnets_hero_1782423101134.jpg', alt: 'Statement Grande square and rectangle acrylic magnets' }
+  ];
+  const [heroSlideIdx, setHeroSlideIdx] = useState(0);
+  const [scrollY, setScrollY] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setHeroSlideIdx((prev) => (prev + 1) % heroImages.length);
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [heroImages.length]);
+
+  useEffect(() => {
+    const onScroll = () => setScrollY(window.scrollY || 0);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
   const handleQtyChange = (id: string, delta: number) => {
     setReturnGiftQuantities(prev => ({
       ...prev,
@@ -86,39 +107,69 @@ export default function StoreHome({
 
   return (
     <div className="page-enter pb-28 md:pb-12 text-[#111111]">
-      {/* ── 1. HERO SECTION ────────────────────────────────────────────── */}
-      <section className="relative mx-auto max-w-6xl px-4 pt-4 sm:pt-6">
-        <div className="relative overflow-hidden rounded-[2.2rem] bg-[#1a1714] text-[#FAF8F5] min-h-[62vh] sm:min-h-[68vh] flex flex-col justify-end shadow-xl">
-          <img
-            src="/images/Landingprofile.png"
-            alt="KRIA luxury acrylic magnetic photo frame"
-            className="absolute inset-0 w-full h-full object-cover opacity-75"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-black/15" />
+      {/* ── 1. FULL-SCREEN PARALLAX HERO SECTION ───────────────────────── */}
+      <section className="relative w-full overflow-hidden bg-[#1a1714] text-[#FAF8F5] min-h-[calc(100vh-4.5rem)] flex flex-col justify-end shadow-xl">
+        {/* Parallax Crossfading Background Images (Auto-transition every 2s) */}
+        <div
+          className="absolute inset-0 will-change-transform pointer-events-none"
+          style={{
+            transform: `translate3d(0, ${Math.min(scrollY * 0.22, 140)}px, 0)`
+          }}
+        >
+          {heroImages.map((img, idx) => {
+            const isActive = idx === heroSlideIdx;
+            return (
+              <img
+                key={img.src}
+                src={img.src}
+                alt={img.alt}
+                className={`absolute inset-0 w-full h-full object-cover transition-all duration-1000 ease-in-out ${
+                  isActive ? 'opacity-80 scale-105' : 'opacity-0 scale-100'
+                }`}
+              />
+            );
+          })}
+        </div>
+        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/20 pointer-events-none" />
 
-          {/* Floating BOGO Callout Pill on Hero */}
-          <div className="absolute top-5 left-5 z-20">
-            <button
-              type="button"
-              onClick={onOpenBOGO}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#9E1B32] to-[#B8860B] text-white text-[11px] font-bold uppercase tracking-wider shadow-lg hover:scale-105 transition cursor-pointer"
-            >
-              <Gift className="h-3.5 w-3.5" />
-              <span>Launch Offer: Buy 1 Get 1 Free</span>
-            </button>
+        {/* Floating BOGO Callout Pill & Slide Indicators */}
+        <div className="relative z-20 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-6 flex items-center justify-between">
+          <button
+            type="button"
+            onClick={onOpenBOGO}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#9E1B32] to-[#B8860B] text-white text-[11px] font-bold uppercase tracking-wider shadow-lg hover:scale-105 transition cursor-pointer"
+          >
+            <Gift className="h-3.5 w-3.5" />
+            <span>Launch Offer: Buy 1 Get 1 Free</span>
+          </button>
+
+          <div className="flex items-center gap-1.5 bg-black/35 backdrop-blur-md px-2.5 py-1.5 rounded-full border border-white/15">
+            {heroImages.map((_, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => setHeroSlideIdx(idx)}
+                aria-label={`Hero slide ${idx + 1}`}
+                className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                  idx === heroSlideIdx ? 'w-5 bg-white' : 'w-1.5 bg-white/45 hover:bg-white/80'
+                }`}
+              />
+            ))}
           </div>
+        </div>
 
-          <div className="relative z-10 p-6 sm:p-12 space-y-4 max-w-2xl">
+        <div className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 pb-10 sm:pb-16 pt-24 mt-auto">
+          <div className="space-y-4 max-w-2xl">
             <p className="text-[10px] tracking-[0.28em] uppercase text-[#E8DCCF] font-semibold flex items-center gap-1.5">
               <Sparkles className="h-3.5 w-3.5 text-[#C4A574]" />
               Handmade 3mm Acrylic · Made in India
             </p>
-            <h1 className="font-serif text-[2.35rem] sm:text-5xl lg:text-6xl leading-[1.05] font-light">
+            <h1 className="font-serif text-[2.45rem] sm:text-5xl lg:text-6xl leading-[1.05] font-light">
               Your photo.
               <br />
               <span className="italic font-serif font-medium text-[#FAF8F5]">A keepsake they keep.</span>
             </h1>
-            <p className="text-xs sm:text-sm text-white/80 max-w-lg leading-relaxed font-light">
+            <p className="text-xs sm:text-sm text-white/85 max-w-lg leading-relaxed font-light">
               Made-to-order magnetic acrylic fridge frames. Choose from our 4 iconic shapes or explore pre-designed return gifts for weddings and milestones.
             </p>
 
@@ -133,11 +184,11 @@ export default function StoreHome({
               </button>
               <a
                 href="#return-gifts-section"
-                className="inline-flex items-center gap-2 rounded-full bg-white/15 backdrop-blur-md text-white border border-white/20 px-5 py-3.5 text-xs font-semibold tracking-wider uppercase hover:bg-white/25 transition cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-full bg-white/15 backdrop-blur-md text-white border border-white/25 px-5 py-3.5 text-xs font-semibold tracking-wider uppercase hover:bg-white/25 transition cursor-pointer"
               >
                 <span>Return Gifts</span>
               </a>
-              <span className="text-[11px] text-white/70 ml-1">
+              <span className="text-[11px] text-white/75 ml-1">
                 From ₹199 · Free shipping on ₹699+
               </span>
             </div>
