@@ -121,18 +121,59 @@ export default function CartDrawer({
     };
   }, [isOpen, onClose]);
 
+  const [serverTotals, setServerTotals] = useState<{
+    subtotal: number;
+    bulkDiscount: number;
+    couponDiscount: number;
+    deliveryCharge: number;
+    grandTotal: number;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (!isOpen || cart.length === 0) {
+      setServerTotals(null);
+      return;
+    }
+    fetch('/api/checkout/pricing', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cart, couponCode: appliedCoupon?.code || null })
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.success) {
+          setServerTotals({
+            subtotal: data.subtotal,
+            bulkDiscount: data.bulkDiscount,
+            couponDiscount: data.couponDiscount,
+            deliveryCharge: data.deliveryCharge,
+            grandTotal: data.grandTotal,
+          });
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [isOpen, cart, appliedCoupon?.code]);
+
   if (!isOpen) return null;
 
-  // Pricing calculations
+  // Pricing calculations (authoritative backend preview with instant local fallback)
   const cartItemCount = cart.reduce((acc, x) => acc + x.quantity, 0);
-  const cartSubtotal = cart.reduce((acc, x) => acc + (x.price * x.quantity), 0);
-  const bulkDiscount = calculateBulkDiscount(cartItemCount, cartSubtotal);
+  const fallbackSubtotal = cart.reduce((acc, x) => acc + (x.price * x.quantity), 0);
+  const fallbackBulkDiscount = calculateBulkDiscount(cartItemCount, fallbackSubtotal);
   const bogoResult = calculateBogoDiscount(cart);
-  const couponDiscount = appliedCoupon 
+  const fallbackCouponDiscount = appliedCoupon 
     ? (appliedCoupon.code === 'BOGO' ? bogoResult.discount : appliedCoupon.discount) 
     : 0;
-  const deliveryCharge = deliveryChargeFor(Math.max(0, cartSubtotal - bulkDiscount - couponDiscount));
-  const grandTotal = Math.max(0, cartSubtotal - bulkDiscount - couponDiscount + deliveryCharge);
+  const fallbackDeliveryCharge = deliveryChargeFor(Math.max(0, fallbackSubtotal - fallbackBulkDiscount - fallbackCouponDiscount));
+  const fallbackGrandTotal = Math.max(0, fallbackSubtotal - fallbackBulkDiscount - fallbackCouponDiscount + fallbackDeliveryCharge);
+
+  const cartSubtotal = serverTotals?.subtotal ?? fallbackSubtotal;
+  const bulkDiscount = serverTotals?.bulkDiscount ?? fallbackBulkDiscount;
+  const couponDiscount = serverTotals?.couponDiscount ?? fallbackCouponDiscount;
+  const deliveryCharge = serverTotals?.deliveryCharge ?? fallbackDeliveryCharge;
+  const grandTotal = serverTotals?.grandTotal ?? fallbackGrandTotal;
 
   return createPortal(
     <div className="fixed inset-0 z-[150] flex justify-end overflow-hidden" role="dialog" aria-modal="true">

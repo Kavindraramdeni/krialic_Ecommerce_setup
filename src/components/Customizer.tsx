@@ -234,7 +234,7 @@ export default function Customizer({
   // Add all pool photos to tray at once
   const handleAddAllPoolPhotosToCart = () => {
     const itemsToAdd = photoPool.map(item => {
-      const shapeObj = BASE_SHAPES.find(s => s.id === item.assignedShapeId) || BASE_SHAPES[0];
+      const shapeObj = shapesCatalog.find(s => s.id === item.assignedShapeId) || shapesCatalog[0] || BASE_SHAPES[0];
       return {
         id: `pool-item-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
         shapeId: item.assignedShapeId,
@@ -908,21 +908,26 @@ export default function Customizer({
             ref={shapeCarouselRef}
             className="w-full flex gap-3 sm:gap-4 overflow-x-auto pb-3 pt-1 px-1 scroll-smooth scrollbar-thin"
           >
-            {BASE_SHAPES.map((shape) => {
+            {shapesCatalog.map((shape) => {
               const isSelected = selectedShapeId === shape.id;
+              const isOutOfStock = shape.stock === 0;
               return (
                 <button
                   key={shape.id}
                   data-shape-id={shape.id}
                   type="button"
+                  disabled={isOutOfStock}
                   onClick={() => {
+                    if (isOutOfStock) return;
                     setSelectedShapeId(shape.id);
                     handleResetAdjustments();
                   }}
-                  className={`flex-none w-32 sm:w-36 bg-[#FAF8F5] border rounded-2xl p-3 flex flex-col items-center gap-2.5 transition-all duration-300 group/shape cursor-pointer relative ${
-                    isSelected 
-                      ? 'border-neutral-900 bg-white shadow-md scale-[1.02] ring-2 ring-neutral-900/10' 
-                      : 'border-neutral-200/80 hover:border-neutral-400 hover:shadow-xs'
+                  className={`flex-none w-32 sm:w-36 bg-[#FAF8F5] border rounded-2xl p-3 flex flex-col items-center gap-2.5 transition-all duration-300 group/shape relative ${
+                    isOutOfStock
+                      ? 'border-neutral-200 opacity-50 cursor-not-allowed'
+                      : isSelected 
+                        ? 'border-neutral-900 bg-white shadow-md scale-[1.02] ring-2 ring-neutral-900/10 cursor-pointer' 
+                        : 'border-neutral-200/80 hover:border-neutral-400 hover:shadow-xs cursor-pointer'
                   }`}
                 >
                   {/* Miniature Shape Preview */}

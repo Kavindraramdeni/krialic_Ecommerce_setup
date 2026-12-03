@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AlertTriangle, ArrowLeft, Check, Lock, ShieldCheck } from 'lucide-react';
 import { CartItem } from '../types';
 import { getStoredAttribution } from '../utils/analytics';
@@ -34,14 +34,55 @@ export default function CheckoutPage({ cart, coupon, onBack, onClearCart }: Chec
   const [mockOrder, setMockOrder] = useState<any>(null);
 
   const itemCount = cart.reduce((a, i) => a + i.quantity, 0);
-  const subtotal = cart.reduce((a, i) => a + i.price * i.quantity, 0);
-  const bulk = calculateBulkDiscount(itemCount, subtotal);
+  const fallbackSubtotal = cart.reduce((a, i) => a + i.price * i.quantity, 0);
+  const fallbackBulk = calculateBulkDiscount(itemCount, fallbackSubtotal);
   const bogoResult = calculateBogoDiscount(cart);
-  const couponAmt = coupon
+  const fallbackCouponAmt = coupon
     ? (coupon.code === 'BOGO' ? (bogoResult.eligible ? bogoResult.discount : 0) : (coupon.discount ?? 0))
     : 0;
-  const delivery = deliveryChargeFor(Math.max(0, subtotal - bulk - couponAmt));
-  const total = Math.max(0, subtotal - bulk - couponAmt + delivery);
+  const fallbackDelivery = deliveryChargeFor(Math.max(0, fallbackSubtotal - fallbackBulk - fallbackCouponAmt));
+  const fallbackTotal = Math.max(0, fallbackSubtotal - fallbackBulk - fallbackCouponAmt + fallbackDelivery);
+
+  const [serverTotals, setServerTotals] = useState<{
+    subtotal: number;
+    bulkDiscount: number;
+    couponDiscount: number;
+    deliveryCharge: number;
+    grandTotal: number;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (!cart.length) {
+      setServerTotals(null);
+      return;
+    }
+    fetch('/api/checkout/pricing', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cart, couponCode: coupon?.code || null })
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.success) {
+          setServerTotals({
+            subtotal: data.subtotal,
+            bulkDiscount: data.bulkDiscount,
+            couponDiscount: data.couponDiscount,
+            deliveryCharge: data.deliveryCharge,
+            grandTotal: data.grandTotal,
+          });
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [cart, coupon?.code]);
+
+  const subtotal = serverTotals?.subtotal ?? fallbackSubtotal;
+  const bulk = serverTotals?.bulkDiscount ?? fallbackBulk;
+  const couponAmt = serverTotals?.couponDiscount ?? fallbackCouponAmt;
+  const delivery = serverTotals?.deliveryCharge ?? fallbackDelivery;
+  const total = serverTotals?.grandTotal ?? fallbackTotal;
 
   const persistUploads = async (items: CartItem[]) =>
     Promise.all(
@@ -174,8 +215,8 @@ export default function CheckoutPage({ cart, coupon, onBack, onClearCart }: Chec
       setError('Your bag is empty.');
       return;
     }
-    if (!shipping.fullName || !shipping.phone || !shipping.address || !shipping.pincode) {
-      setError('Please add name, phone, address, and pincode.');
+    if (!shipping.fullName.trim() || !shipping.phone.trim() || !shipping.address.trim() || !shipping.pincode.trim() || !shipping.city.trim() || !shipping.state.trim()) {
+      setError('Please complete your name, phone, address, city, state, and 6-digit pincode.');
       return;
     }
     if (!accepted) {
@@ -194,8 +235,8 @@ export default function CheckoutPage({ cart, coupon, onBack, onClearCart }: Chec
         address: shipping.address.trim(),
         pincode: shipping.pincode.trim(),
         email: (shipping.email && shipping.email.trim()) ? shipping.email.trim() : `${rawPhone || 'customer'}@orders.kriastudio.in`,
-        city: (shipping.city && shipping.city.trim()) ? shipping.city.trim() : 'Bengaluru',
-        state: (shipping.state && shipping.state.trim()) ? shipping.state.trim() : 'Karnataka',
+        city: shipping.city.trim(),
+        state: shipping.state.trim(),
       };
       const response = await fetch('/api/checkout/create-order', {
         method: 'POST',

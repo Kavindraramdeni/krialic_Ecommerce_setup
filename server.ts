@@ -283,6 +283,7 @@ function calculateOrderTotals(cart: any[], couponCode?: string, giftWrapApplied?
   const prices = customPriceMap || liveCatalogPrices;
   let subtotal = 0;
   let itemCount = 0;
+  const allUnitPrices: number[] = [];
   cart.forEach((item: any) => {
     const sizePrice = item.selectedSize ? liveSizePrices[item.shapeId]?.[item.selectedSize] : undefined;
     let backendPrice = sizePrice ?? prices[item.shapeId] ?? SHAPE_PRICES[item.shapeId as keyof typeof SHAPE_PRICES] ?? SHAPE_PRICES.custom;
@@ -295,19 +296,22 @@ function calculateOrderTotals(cart: any[], couponCode?: string, giftWrapApplied?
     const qty = Math.max(1, Math.min(500, parseInt(item.quantity) || 1));
     itemCount += qty;
     subtotal += backendPrice * qty;
+    for (let i = 0; i < qty; i++) allUnitPrices.push(backendPrice);
   });
 
   const bulkDiscount = calculateBulkDiscount(itemCount, subtotal);
 
-  // Meta Ads Launch Offer: Any 3 frames for a bundle price (set in CMS, never hardcoded)
+  // Meta Ads Launch Offer: Any 3 frames for a bundle price (applied to cheapest 3-frame groups to avoid average-price distortion)
   let bundleDiscount = 0;
   let bundleFreeShippingTriggered = false;
   if (cachedMetaLaunchOfferEnabled && itemCount >= 3) {
+    const sortedForBundle = [...allUnitPrices].sort((a, b) => a - b);
     const numBundles = Math.floor(itemCount / 3);
-    const avgFramePrice = subtotal / Math.max(1, itemCount);
-    const standard3FrameSum = avgFramePrice * 3;
-    if (standard3FrameSum > cachedBundle3Price) {
-      bundleDiscount = Math.round((standard3FrameSum - cachedBundle3Price) * numBundles);
+    for (let b = 0; b < numBundles; b++) {
+      const groupSum = sortedForBundle[b * 3] + sortedForBundle[b * 3 + 1] + sortedForBundle[b * 3 + 2];
+      if (groupSum > cachedBundle3Price) {
+        bundleDiscount += Math.round(groupSum - cachedBundle3Price);
+      }
     }
     if (cachedBundle3FreeShipping) {
       bundleFreeShippingTriggered = true;
@@ -326,22 +330,11 @@ function calculateOrderTotals(cart: any[], couponCode?: string, giftWrapApplied?
 
     if (cleanCode === "BOGO") {
       if (itemCount >= 2) {
-        // Authentic retail Buy 1 Get 1 Free: For every 2 frames, the cheaper one is free
-        const unitPrices: number[] = [];
-        cart.forEach((item: any) => {
-          let p = prices[item.shapeId] ?? SHAPE_PRICES[item.shapeId as keyof typeof SHAPE_PRICES] ?? SHAPE_PRICES.custom;
-          const VALID_SIZE_PRICES = [199, 229, 249, 279, 299, 349, 399, 499];
-          if (typeof item.price === "number" && VALID_SIZE_PRICES.includes(item.price)) {
-            p = item.price;
-          }
-          const q = Math.max(1, Math.min(500, parseInt(item.quantity) || 1));
-          for (let i = 0; i < q; i++) unitPrices.push(p);
-        });
-        unitPrices.sort((a, b) => a - b);
-        const freeCount = Math.floor(unitPrices.length / 2);
-        couponDiscount = unitPrices.slice(0, freeCount).reduce((sum, val) => sum + val, 0);
+        // Authentic retail Buy 1 Get 1 Free: For every 2 frames, the cheaper one is free (using same resolved unit prices)
+        const sortedForBogo = [...allUnitPrices].sort((a, b) => a - b);
+        const freeCount = Math.floor(sortedForBogo.length / 2);
+        couponDiscount = sortedForBogo.slice(0, freeCount).reduce((sum, val) => sum + val, 0);
       } else {
-        // Must buy at least 1 frame to get 1 free; 0 discount if only 1 frame in cart
         couponDiscount = 0;
       }
     } else if (coupon) {
@@ -949,44 +942,42 @@ app.post("/api/uploads/image", async (req, res) => {
     let isPrivate = true;
 
     try {
-      // Primary: Upload customer photos to the private 'customer-photos' bucket
+      // Primary & Required: Upload customer photos to the durable private 'customer-photos' bucket
       const uploadRes = await supabase.storage.from("customer-photos").upload(storedName, buffer, {
         contentType: `image/${ext}`,
         upsert: true
       });
 
-      if (!uploadRes.error) {
-        const { data: signedData, error: signedError } = await supabase.storage
-          .from("customer-photos")
-          .createSignedUrl(storedName, 3600);
-
-        if (!signedError && signedData?.signedUrl) {
-          uploadedUrl = signedData.signedUrl;
-        }
-      } else {
-        console.warn("Supabase bucket upload notice:", uploadRes.error.message);
+      if (uploadRes.error) {
+        console.error("Supabase customer-photos upload failed:", uploadRes.error.message);
+        return res.status(503).json({
+          error: "Durable cloud storage upload failed. Please retry uploading your photo before checkout."
+        });
       }
-    } catch (sbErr) {
-      console.warn("Supabase storage exception, falling back to local asset storage:", sbErr);
-    }
 
-    // Secondary fallback: write to local ephemeral UPLOAD_DIR to prevent 500 errors on checkout
-    if (!uploadedUrl) {
-      try {
-        const localPath = path.join(UPLOAD_DIR, storedName);
-        fs.writeFileSync(localPath, buffer);
-        uploadedUrl = `/stored-assets/${storedName}`;
-        isPrivate = false;
-      } catch (localWriteErr) {
-        console.error("Local upload write error:", localWriteErr);
-        throw new Error("Unable to save photo to storage.");
+      const { data: signedData, error: signedError } = await supabase.storage
+        .from("customer-photos")
+        .createSignedUrl(storedName, 3600);
+
+      if (signedError || !signedData?.signedUrl) {
+        console.error("Supabase signed URL generation failed:", signedError?.message);
+        return res.status(503).json({
+          error: "Unable to verify durable photo storage URL. Please retry."
+        });
       }
+
+      uploadedUrl = signedData.signedUrl;
+    } catch (sbErr: any) {
+      console.error("Supabase durable storage exception:", sbErr);
+      return res.status(503).json({
+        error: "Durable cloud storage is temporarily unavailable. Please retry before checkout."
+      });
     }
 
     return res.json({
       url: uploadedUrl,
       objectKey: storedName,
-      bucket: isPrivate ? "customer-photos" : "local",
+      bucket: "customer-photos",
       isPrivate
     });
   } catch (err: any) {
@@ -1227,6 +1218,22 @@ app.patch("/api/admin/production-jobs/:id/status", requireAdmin, async (req, res
     return res.json({ success: true, job: updated });
   } catch (err: any) {
     return res.status(400).json({ error: err.message || "Failed to update production stage." });
+  }
+});
+
+app.post("/api/checkout/pricing", async (req, res) => {
+  try {
+    const { cart = [], couponCode, giftWrapApplied = false } = req.body || {};
+    await Promise.all([
+      refreshLiveCoupons(),
+      refreshLiveCatalogPrices(),
+      refreshLiveB2bTiers(),
+      refreshLiveBusinessSettings()
+    ]);
+    const totals = calculateOrderTotals(Array.isArray(cart) ? cart : [], couponCode, Boolean(giftWrapApplied));
+    return res.json({ success: true, ...totals });
+  } catch (err: any) {
+    return res.status(500).json({ error: err.message || "Failed to calculate checkout pricing." });
   }
 });
 
@@ -1559,9 +1566,12 @@ app.post("/api/checkout/whatsapp-order", async (req, res) => {
       return res.status(409).json({ error: stockCheck.error || "Some items in your cart are currently out of stock." });
     }
 
-    await refreshLiveCatalogPrices();
-    await refreshLiveB2bTiers();
-    await refreshLiveBusinessSettings();
+    await Promise.all([
+      refreshLiveCoupons(),
+      refreshLiveCatalogPrices(),
+      refreshLiveB2bTiers(),
+      refreshLiveBusinessSettings()
+    ]);
     const { grandTotal, subtotal, bulkDiscount, deliveryCharge, couponDiscount } = calculateOrderTotals(cart, couponCode);
     const orderId = await DB.generateOrderId("KRIA-WA");
 
@@ -2236,6 +2246,34 @@ app.get(["/api/webhooks/shiprocket", "/api/webhooks/courier-tracking", "/api/web
 
 app.post(["/api/webhooks/shiprocket", "/api/webhooks/courier-tracking", "/api/webhooks/logistics-update"], async (req, res) => {
   try {
+    const configuredSecret = (process.env.SHIPROCKET_WEBHOOK_SECRET || process.env.SHIPROCKET_WEBHOOK_TOKEN || "").trim();
+    if (configuredSecret) {
+      const tokenHeader = String(
+        req.headers["x-api-key"] ||
+        req.headers["x-shiprocket-token"] ||
+        req.headers["authorization"]?.toString().replace(/^Bearer\s+/i, "") ||
+        ""
+      ).trim();
+      const hmacHeader = String(req.headers["x-shiprocket-signature"] || "").trim();
+
+      let authorized = false;
+      if (tokenHeader && tokenHeader.length === configuredSecret.length) {
+        authorized = crypto.timingSafeEqual(Buffer.from(tokenHeader), Buffer.from(configuredSecret));
+      }
+      if (!authorized && hmacHeader && (req as any).rawBody) {
+        const expected = crypto.createHmac("sha256", configuredSecret).update((req as any).rawBody).digest("hex");
+        if (hmacHeader.length === expected.length) {
+          authorized = crypto.timingSafeEqual(Buffer.from(hmacHeader), Buffer.from(expected));
+        }
+      }
+      if (!authorized) {
+        console.warn("[Shiprocket Webhook] Rejected unauthenticated request.");
+        return res.status(401).json({ error: "Invalid Shiprocket webhook signature or token." });
+      }
+    } else if (process.env.NODE_ENV === "production") {
+      console.warn("[Shiprocket Webhook] SHIPROCKET_WEBHOOK_SECRET is not set; enforcing strict AWB + order ID matching.");
+    }
+
     const { 
       awb, 
       current_status, 
@@ -2247,9 +2285,9 @@ app.post(["/api/webhooks/shiprocket", "/api/webhooks/courier-tracking", "/api/we
       test 
     } = req.body || {};
 
-    const cleanAwb = awb ? String(awb) : "";
-    const statusText = current_status || shipment_status || "";
-    const cleanOrderId = channel_order_id || order_id || "";
+    const cleanAwb = awb ? String(awb).trim() : "";
+    const statusText = String(current_status || shipment_status || "").trim();
+    const cleanOrderId = String(channel_order_id || order_id || "").trim();
 
     // Handle Shiprocket Test Webhook Ping button (which sends empty body or test flag)
     if (test || (!cleanAwb && !cleanOrderId)) {
@@ -2258,13 +2296,19 @@ app.post(["/api/webhooks/shiprocket", "/api/webhooks/courier-tracking", "/api/we
 
     const orders = await DB.getOrders();
     const order = orders.find((o: any) => 
-      (cleanAwb && String(o.trackingNumber || '') === cleanAwb) || 
-      (cleanOrderId && (o.id === cleanOrderId || o.id === String(cleanOrderId).replace(/_/g, '-')))
+      (cleanAwb && String(o.trackingNumber || '').trim() === cleanAwb) || 
+      (cleanOrderId && (o.id === cleanOrderId || o.id === cleanOrderId.replace(/_/g, '-')))
     );
 
     if (order) {
       if ((order as any).isTest || String(order.id).startsWith("TEST-")) {
         return res.status(200).json({ success: true, received: true, ignoredTestOrder: true });
+      }
+
+      // Cross-verify AWB if order already has a trackingNumber assigned
+      if (order.trackingNumber && cleanAwb && String(order.trackingNumber).trim() !== cleanAwb) {
+        console.warn(`[Shiprocket Webhook] AWB mismatch for order ${order.id}: expected ${order.trackingNumber}, got ${cleanAwb}`);
+        return res.status(400).json({ error: "AWB does not match order shipment record." });
       }
 
       const statusMap: { [key: string]: string } = {
@@ -2287,7 +2331,7 @@ app.post(["/api/webhooks/shiprocket", "/api/webhooks/courier-tracking", "/api/we
         "RTO Returned": 8
       };
 
-      const upperStatus = String(statusText).toUpperCase();
+      const upperStatus = statusText.toUpperCase();
       const mappedStatus = statusMap[upperStatus] || order.status;
       const currentRank = stageRank[order.status] || 0;
       const nextRank = stageRank[mappedStatus] || 0;
@@ -2295,6 +2339,19 @@ app.post(["/api/webhooks/shiprocket", "/api/webhooks/courier-tracking", "/api/we
       // Never let a delayed tracking webhook move an order backwards from Shipped, Out for Delivery, or Delivered
       if (currentRank >= 5 && nextRank > 0 && nextRank < currentRank) {
         return res.status(200).json({ success: true, received: true, skippedRegression: true });
+      }
+
+      const latestScan = Array.isArray(scans) && scans.length > 0 ? scans[0] : null;
+      const scanNote = latestScan ? ` Location: ${latestScan.location} (${latestScan.activity})` : "";
+      const eventNote = `Shiprocket scan update: "${statusText}".${scanNote}`;
+
+      // Idempotency guard: ignore duplicate webhook deliveries with identical status + note
+      order.history = Array.isArray(order.history) ? order.history : [];
+      const alreadyProcessed = order.history.some(
+        (h: any) => h.actor === "Shiprocket Webhook" && h.status === (nextRank >= currentRank ? mappedStatus : order.status) && h.note === eventNote
+      );
+      if (alreadyProcessed) {
+        return res.status(200).json({ success: true, received: true, duplicateIgnored: true });
       }
 
       const newStatus = nextRank >= currentRank ? mappedStatus : order.status;
@@ -2306,15 +2363,11 @@ app.post(["/api/webhooks/shiprocket", "/api/webhooks/courier-tracking", "/api/we
         (order as any).deliveryProofUrl = req.body.pod || req.body.delivery_proof;
       }
 
-      const latestScan = Array.isArray(scans) && scans.length > 0 ? scans[0] : null;
-      const scanNote = latestScan ? ` Location: ${latestScan.location} (${latestScan.activity})` : "";
-
-      order.history = Array.isArray(order.history) ? order.history : [];
       order.history.push({
         status: newStatus,
         actor: "Shiprocket Webhook",
         timestamp: new Date().toISOString(),
-        note: `Shiprocket scan update: "${statusText}".${scanNote}`
+        note: eventNote
       });
 
       const triggerKey = mapStatusToNotificationTrigger(newStatus);
@@ -2619,23 +2672,25 @@ app.post("/api/shiprocket/schedule-pickup", requireAdmin, async (req, res) => {
   }
 });
 
-app.get("/robots.txt", async (_req, res) => {
+app.get("/robots.txt", async (req, res) => {
+  const siteUrl = (process.env.PUBLIC_SITE_URL || `https://${req.get("host") || "www.kriastudio.in"}`).replace(/\/$/, "");
   res.type("text/plain");
-  res.send(`User-agent: *\nAllow: /\nDisallow: /admin\nSitemap: https://magnetic-frames-ecommerce.onrender.com/sitemap.xml`);
+  res.send(`User-agent: *\nAllow: /\nDisallow: /admin\nSitemap: ${siteUrl}/sitemap.xml`);
 });
 
-app.get("/sitemap.xml", async (_req, res) => {
+app.get("/sitemap.xml", async (req, res) => {
+  const siteUrl = (process.env.PUBLIC_SITE_URL || `https://${req.get("host") || "www.kriastudio.in"}`).replace(/\/$/, "");
   res.type("application/xml");
   res.send(`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://magnetic-frames-ecommerce.onrender.com/</loc>
+    <loc>${siteUrl}/</loc>
     <lastmod>${new Date().toISOString().split('T')[0]}</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://magnetic-frames-ecommerce.onrender.com/tracking</loc>
+    <loc>${siteUrl}/tracking</loc>
     <lastmod>${new Date().toISOString().split('T')[0]}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -2725,12 +2780,28 @@ app.get("/api/admin/orders", requireAdmin, async (_req, res) => {
 });
 
 app.get('/api/admin/dashboard', requireAdmin, async (_req, res) => {
-  const orders = await DB.getOrders();
-  const revenue = orders.reduce((sum, o) => sum + (o.grandTotal || 0), 0);
+  const allOrders = await DB.getOrders();
+  const realOrders = allOrders.filter((o: any) => !o.isTest && !String(o.id || '').startsWith('TEST-'));
+  const paidRealOrders = realOrders.filter(
+    (o: any) => !['Cancelled', 'Refunded', 'Pending', 'WhatsApp Order'].includes(o.status)
+  );
+  const revenue = paidRealOrders.reduce((sum: number, o: any) => sum + (Number(o.grandTotal) || 0), 0);
+  const uniqueCustomers = new Set(
+    realOrders.map((o: any) => o.shippingDetails?.phone || o.shippingDetails?.email || o.id)
+  ).size;
+
+  const { count: sessionCount } = await DB.supabase
+    .from('checkout_sessions')
+    .select('id', { count: 'exact', head: true });
+  const totalSessions = Number(sessionCount || 0);
+  const conversion = totalSessions > 0
+    ? Number(Math.min(100, (paidRealOrders.length / totalSessions) * 100).toFixed(1))
+    : 0;
+
   res.json({
     success: true,
-    stats: { revenue, orders: orders.length, customers: orders.length, conversion: 2.5 },
-    recentOrders: orders.slice(0, 5)
+    stats: { revenue, orders: realOrders.length, customers: uniqueCustomers, conversion },
+    recentOrders: realOrders.slice(0, 5)
   });
 });
 app.get('/api/admin/banners', requireAdmin, async (_req, res) => res.json({ success: true, banners: await DB.getBanners() }));
@@ -3449,10 +3520,12 @@ app.post("/api/admin/offers", requireAdmin, async (req, res) => {
   try {
     const { bundlePrice, freeShipping, live } = req.body;
     await DB.supabase.from("business_settings").upsert([
-      { key: "bundle_3_price", value: String(bundlePrice || 799) },
+      { key: "bundle_3_price", value: String(bundlePrice ?? 799) },
       { key: "bundle_3_free_shipping", value: freeShipping ? "true" : "false" },
       { key: "meta_launch_offer_enabled", value: live !== false ? "true" : "false" },
     ]);
+    lastSettingsFetchTime = 0;
+    await refreshLiveBusinessSettings();
     res.json({ success: true, message: "Offers configuration updated live." });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -3816,11 +3889,13 @@ app.get("/api/admin/coupons", requireAdmin, async (_req, res) => {
 app.post("/api/admin/coupons", requireAdmin, async (req, res) => {
   try {
     const { code, type = "percent", value, label, minOrderValue = 0, isActive = true } = req.body || {};
-    if (!code || !value || !label) return res.status(400).json({ error: "Code, discount value, and label are required." });
+    if (!code || !label || (type !== "free_shipping" && (value === undefined || value === null || value === ""))) {
+      return res.status(400).json({ error: "Code, discount value, and label are required." });
+    }
     const cleanCode = String(code).toUpperCase().trim();
     
     await DB.supabase.from("coupons").upsert({
-      code: cleanCode, type, value: Number(value), label, min_order_value: Number(minOrderValue), is_active: isActive
+      code: cleanCode, type, value: Number(value) || 0, label, min_order_value: Number(minOrderValue) || 0, is_active: isActive
     });
     lastCouponFetchTime = 0;
     

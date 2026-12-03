@@ -1809,12 +1809,15 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
     setIsSavingSettings(true);
     setSettingsSuccessMessage(null);
     try {
+      const freeThreshold = Number(businessSettings.shipping_free_threshold);
+      const flatRate = Number(businessSettings.flat_shipping_rate);
+      const bundlePrice = Number(businessSettings.bundle_3_price);
       const payload = {
         ...businessSettings,
-        shipping_free_threshold: Number(businessSettings.shipping_free_threshold) || 699,
-        flat_shipping_rate: Number(businessSettings.flat_shipping_rate) || 60,
+        shipping_free_threshold: Number.isFinite(freeThreshold) ? freeThreshold : 699,
+        flat_shipping_rate: Number.isFinite(flatRate) ? flatRate : 60,
         meta_launch_offer_enabled: businessSettings.meta_launch_offer_enabled !== false && businessSettings.meta_launch_offer_enabled !== 'false',
-        bundle_3_price: Number(businessSettings.bundle_3_price) || 799,
+        bundle_3_price: Number.isFinite(bundlePrice) && bundlePrice > 0 ? bundlePrice : 799,
         bundle_3_free_shipping: businessSettings.bundle_3_free_shipping !== false && businessSettings.bundle_3_free_shipping !== 'false',
       };
 

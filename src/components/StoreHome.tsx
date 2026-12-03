@@ -3,7 +3,7 @@ import {
   ArrowRight, ShieldCheck, Truck, Sparkles, Star, Plus, Minus, 
   Check, Gift, Heart, Eye, CheckCircle2 
 } from 'lucide-react';
-import { BASE_SHAPES, RETURN_GIFTS } from '../data';
+import { BASE_SHAPES, RETURN_GIFTS, fetchLiveCatalogShapes } from '../data';
 import { MagnetShape, MagnetShapeId, ReturnGiftProduct, CartItem } from '../types';
 import { SHAPE_SAMPLE_IMAGES } from '../lib/shapePreview';
 import CustomizeModal from './CustomizeModal';
@@ -25,10 +25,23 @@ export default function StoreHome({
   onOpenBOGO,
   onOpenReturnGiftDetail
 }: StoreHomeProps) {
-  // Exactly the 4 customizable frame products
-  const customizableFrames: MagnetShape[] = BASE_SHAPES.filter(s => 
-    ['love', 'circle', 'polaroid', 'grande'].includes(s.id)
+  // Live customizable frame products from Supabase catalog (with instant BASE_SHAPES fallback)
+  const [customizableFrames, setCustomizableFrames] = useState<MagnetShape[]>(() =>
+    BASE_SHAPES.filter(s => ['love', 'circle', 'polaroid', 'grande'].includes(s.id))
   );
+
+  useEffect(() => {
+    let active = true;
+    fetchLiveCatalogShapes()
+      .then((shapes) => {
+        if (!active) return;
+        setCustomizableFrames(
+          shapes.filter(s => ['love', 'circle', 'polaroid', 'grande'].includes(s.id))
+        );
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const [customizerGift, setCustomizerGift] = useState<ReturnGiftProduct | null>(null);
 
