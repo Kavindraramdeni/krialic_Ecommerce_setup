@@ -169,6 +169,7 @@ interface OrderTotals {
 }
 
 let liveCatalogPrices: Record<string, number> = { ...SHAPE_PRICES };
+let liveSizePrices: Record<string, Record<string, number>> = {};
 let lastPriceFetchTime = 0;
 
 export async function refreshLiveCatalogPrices(): Promise<Record<string, number>> {
@@ -177,11 +178,14 @@ export async function refreshLiveCatalogPrices(): Promise<Record<string, number>
     return liveCatalogPrices;
   }
   try {
-    const dbPrices = await DB.getProductPrices();
+    const [dbPrices, dbSizePrices] = await Promise.all([DB.getProductPrices(), DB.getProductSizePrices()]);
     if (dbPrices && Object.keys(dbPrices).length > 0) {
       liveCatalogPrices = { ...SHAPE_PRICES, ...dbPrices };
-      lastPriceFetchTime = now;
     }
+    if (dbSizePrices && Object.keys(dbSizePrices).length > 0) {
+      liveSizePrices = dbSizePrices;
+    }
+    lastPriceFetchTime = now;
   } catch (err) {
     console.warn("Could not fetch live catalog prices, using fallback:", err);
   }
@@ -280,10 +284,13 @@ function calculateOrderTotals(cart: any[], couponCode?: string, giftWrapApplied?
   let subtotal = 0;
   let itemCount = 0;
   cart.forEach((item: any) => {
-    let backendPrice = prices[item.shapeId] ?? SHAPE_PRICES[item.shapeId as keyof typeof SHAPE_PRICES] ?? SHAPE_PRICES.custom;
-    const VALID_SIZE_PRICES = [199, 229, 249, 279, 299, 349, 399, 499];
-    if (typeof item.price === "number" && VALID_SIZE_PRICES.includes(item.price)) {
-      backendPrice = item.price;
+    const sizePrice = item.selectedSize ? liveSizePrices[item.shapeId]?.[item.selectedSize] : undefined;
+    let backendPrice = sizePrice ?? prices[item.shapeId] ?? SHAPE_PRICES[item.shapeId as keyof typeof SHAPE_PRICES] ?? SHAPE_PRICES.custom;
+    if (sizePrice === undefined) {
+      const VALID_SIZE_PRICES = [199, 229, 249, 279, 299, 349, 399, 499];
+      if (typeof item.price === "number" && VALID_SIZE_PRICES.includes(item.price)) {
+        backendPrice = item.price;
+      }
     }
     const qty = Math.max(1, Math.min(500, parseInt(item.quantity) || 1));
     itemCount += qty;
@@ -3640,7 +3647,32 @@ const DEFAULT_CATALOG_PRODUCTS = [
   }
 ];
 
-app.get(["/api/products", "/api/admin/products"], async (_req, res) => {
+app.get("/api/products", async (_req, res) => {
+  try {
+    const { data: products, error } = await DB.supabase.from("products").select("*").order("created_at", { ascending: false });
+    if (error) {
+      return res.status(500).json({ success: false, error: error.message || "Failed to fetch products from database." });
+    }
+    const defaultById = new Map(DEFAULT_CATALOG_PRODUCTS.map((p) => [p.id, p]));
+    const filtered = (products || [])
+      .filter((p: any) => !RETIRED_CATALOG_IDS.has(p.id) && p.is_active !== false)
+      .map((p: any) => {
+        const def = defaultById.get(p.id);
+        return {
+          ...p,
+          originalPrice: p.original_price ?? def?.originalPrice,
+          isTrending: p.is_trending ?? def?.isTrending ?? 1,
+          isActive: p.is_active !== false,
+          sizes: Array.isArray(p.sizes_json) && p.sizes_json.length > 0 ? p.sizes_json : (def?.sizes || [])
+        };
+      });
+    return res.json({ success: true, products: filtered });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err?.message || "Database connection error while loading products." });
+  }
+});
+
+app.get("/api/admin/products", requireAdmin, async (_req, res) => {
   try {
     const { data: products, error } = await DB.supabase.from("products").select("*").order("created_at", { ascending: false });
     if (error) {
@@ -3651,7 +3683,13 @@ app.get(["/api/products", "/api/admin/products"], async (_req, res) => {
       .filter((p: any) => !RETIRED_CATALOG_IDS.has(p.id))
       .map((p: any) => {
         const def = defaultById.get(p.id);
-        return def && !p.sizes ? { ...p, sizes: def.sizes } : p;
+        return {
+          ...p,
+          originalPrice: p.original_price ?? def?.originalPrice,
+          isTrending: p.is_trending ?? def?.isTrending ?? 1,
+          isActive: p.is_active !== false,
+          sizes: Array.isArray(p.sizes_json) && p.sizes_json.length > 0 ? p.sizes_json : (def?.sizes || [])
+        };
       });
     return res.json({ success: true, products: filtered });
   } catch (err: any) {
@@ -3663,7 +3701,7 @@ app.post("/api/admin/products", requireAdmin, async (req, res) => {
   try {
     const { 
       id, name, price, originalPrice, dimensions, description, 
-      shapeClass, shape, frameRatio, tagline, isTrending, stock 
+      shapeClass, shape, frameRatio, tagline, isTrending, stock, sizes, isActive
     } = req.body;
 
     if (!name || price === undefined || price === null || price === '') {
@@ -3680,13 +3718,13 @@ app.post("/api/admin/products", requireAdmin, async (req, res) => {
     }
 
     const stockNum = typeof stock === 'number' 
-      ? stock 
+      ? Math.max(0, stock)
       : (stock === 'Out of Stock' ? 0 : 500);
 
     const resolvedShapeClass = shapeClass || shape || "Rectangle";
     const resolvedDimensions = dimensions || "3 × 4 in";
 
-    const { error: upsertErr } = await DB.supabase.from("products").upsert({
+    const upsertPayload: any = {
       id: productId,
       name: String(name).trim(),
       price: numPrice,
@@ -3697,8 +3735,14 @@ app.post("/api/admin/products", requireAdmin, async (req, res) => {
       frame_ratio: frameRatio || "1:1",
       tagline: tagline || `${name} luxury acrylic magnetic keepsake.`,
       is_trending: isTrending ? 1 : 0,
-      stock: stockNum
-    });
+      stock: stockNum,
+      is_active: isActive !== false
+    };
+    if (Array.isArray(sizes)) {
+      upsertPayload.sizes_json = sizes;
+    }
+
+    const { error: upsertErr } = await DB.supabase.from("products").upsert(upsertPayload);
 
     if (upsertErr) throw upsertErr;
 

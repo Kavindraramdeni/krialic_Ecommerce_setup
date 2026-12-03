@@ -20,6 +20,8 @@ export interface MagnetShape {
   sizes?: FrameSizeOption[];
   isCustomSilhouette?: boolean;
   isTrending?: boolean;
+  stock?: number;
+  isActive?: boolean;
 }
 
 export interface ReturnGiftProduct {

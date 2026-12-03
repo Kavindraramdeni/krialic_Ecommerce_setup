@@ -249,30 +249,40 @@ export default function StoreHome({
 
         {/* The 4 Frame Products Grid · 4*1 on Desktop (lg:grid-cols-4), 2x2 on Mobile */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
-          {customizableFrames.map((shape) => (
+          {customizableFrames.map((shape) => {
+            const isOutOfStock = shape.stock === 0;
+            return (
             <div
               key={shape.id}
-              className="bg-white rounded-2xl sm:rounded-3xl border border-neutral-200/80 p-3 sm:p-5 shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col justify-between group"
+              className={`bg-white rounded-2xl sm:rounded-3xl border border-neutral-200/80 p-3 sm:p-5 shadow-xs transition-all duration-300 flex flex-col justify-between group ${isOutOfStock ? 'opacity-75' : 'hover:shadow-xl'}`}
             >
               {/* Product Visual Container */}
               <div 
-                onClick={() => onCustomize(shape.id)}
-                className="relative aspect-[4/5] rounded-xl sm:rounded-2xl overflow-hidden bg-[#FAF6F0] mb-2.5 sm:mb-3.5 cursor-pointer"
+                onClick={() => !isOutOfStock && onCustomize(shape.id)}
+                className={`relative aspect-[4/5] rounded-xl sm:rounded-2xl overflow-hidden bg-[#FAF6F0] mb-2.5 sm:mb-3.5 ${isOutOfStock ? 'cursor-not-allowed' : 'cursor-pointer'}`}
               >
                 <img
                   src={SHAPE_SAMPLE_IMAGES[shape.id] || '/images/Landingprofile.webp'}
                   alt={shape.name}
-                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  className={`w-full h-full object-cover transition-transform duration-500 ${isOutOfStock ? 'grayscale' : 'group-hover:scale-105'}`}
                 />
-                <span className="absolute top-2 right-2 sm:top-2.5 sm:right-2.5 rounded-full bg-white/90 backdrop-blur-md px-1.5 sm:px-2 py-0.5 font-mono text-[9px] sm:text-[10px] font-bold text-neutral-900 shadow-xs">
-                  From ₹{shape.sizes ? Math.min(...shape.sizes.map(s => s.price)) : shape.price}
-                </span>
-
-                <div className="absolute inset-0 bg-black/10 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                  <span className="rounded-full bg-white text-neutral-900 px-3 sm:px-4 py-1 sm:py-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider shadow-md">
-                    Customize →
+                {isOutOfStock ? (
+                  <span className="absolute top-2 left-2 sm:top-2.5 sm:left-2.5 rounded-full bg-rose-600 px-2.5 py-0.5 font-mono text-[9px] sm:text-[10px] font-bold text-white shadow-xs uppercase">
+                    Out of Stock
                   </span>
-                </div>
+                ) : (
+                  <span className="absolute top-2 right-2 sm:top-2.5 sm:right-2.5 rounded-full bg-white/90 backdrop-blur-md px-1.5 sm:px-2 py-0.5 font-mono text-[9px] sm:text-[10px] font-bold text-neutral-900 shadow-xs">
+                    From ₹{shape.sizes ? Math.min(...shape.sizes.map(s => s.price)) : shape.price}
+                  </span>
+                )}
+
+                {!isOutOfStock && (
+                  <div className="absolute inset-0 bg-black/10 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                    <span className="rounded-full bg-white text-neutral-900 px-3 sm:px-4 py-1 sm:py-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider shadow-md">
+                      Customize →
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Title & Tagline */}
@@ -297,8 +307,9 @@ export default function StoreHome({
                         <button
                           key={s.size}
                           type="button"
-                          onClick={() => onCustomize(shape.id, s.size)}
-                          className="px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-md sm:rounded-lg bg-[#FAF8F5] hover:bg-neutral-900 hover:text-white border border-neutral-200 text-[9px] sm:text-[10px] font-mono text-neutral-800 transition cursor-pointer font-medium"
+                          disabled={isOutOfStock}
+                          onClick={() => !isOutOfStock && onCustomize(shape.id, s.size)}
+                          className="px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-md sm:rounded-lg bg-[#FAF8F5] hover:bg-neutral-900 hover:text-white disabled:opacity-50 disabled:pointer-events-none border border-neutral-200 text-[9px] sm:text-[10px] font-mono text-neutral-800 transition cursor-pointer font-medium"
                           title={`Customize ${shape.name} in ${s.size}`}
                         >
                           {s.label}
@@ -312,14 +323,16 @@ export default function StoreHome({
               {/* Action Button */}
               <button
                 type="button"
-                onClick={() => onCustomize(shape.id)}
-                className="mt-3 sm:mt-4 w-full rounded-xl sm:rounded-2xl bg-neutral-900 text-white py-2 sm:py-2.5 text-[10px] sm:text-xs font-semibold uppercase tracking-wider hover:bg-neutral-800 transition flex items-center justify-center gap-1 sm:gap-1.5 cursor-pointer shadow-xs active:scale-95"
+                disabled={isOutOfStock}
+                onClick={() => !isOutOfStock && onCustomize(shape.id)}
+                className="mt-3 sm:mt-4 w-full rounded-xl sm:rounded-2xl bg-neutral-900 disabled:bg-neutral-300 disabled:text-neutral-500 text-white py-2 sm:py-2.5 text-[10px] sm:text-xs font-semibold uppercase tracking-wider hover:bg-neutral-800 transition flex items-center justify-center gap-1 sm:gap-1.5 cursor-pointer disabled:cursor-not-allowed shadow-xs active:scale-95"
               >
                 <Sparkles className="h-3 w-3 text-[#E8DCCF]" />
-                <span>Customize Now</span>
+                <span>{isOutOfStock ? 'Out of Stock' : 'Customize Now'}</span>
               </button>
             </div>
-          ))}
+            );
+          })}
         </div>
       </section>
       </div>

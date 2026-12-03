@@ -432,7 +432,14 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
   const [isFixingException, setIsFixingException] = useState(false);
   const [parcelOverrides, setParcelOverrides] = useState<Record<string, { length: number; breadth: number; height: number; weightG: number }>>({});
   const [printedLabelOrderIds, setPrintedLabelOrderIds] = useState<Record<string, boolean>>({});
-  const [editPriceForm, setEditPriceForm] = useState<{ price: number; originalPrice: number; stock: number; isTrending: boolean }>({ price: 0, originalPrice: 0, stock: 100, isTrending: true });
+  const [editPriceForm, setEditPriceForm] = useState<{
+    price: number;
+    originalPrice: number;
+    stock: number;
+    isTrending: boolean;
+    isActive: boolean;
+    sizes: Array<{ size: string; label: string; price: number; originalPrice: number }>;
+  }>({ price: 0, originalPrice: 0, stock: 100, isTrending: true, isActive: true, sizes: [] });
   const [isAddProductOpen, setIsAddProductOpen] = useState(false);
   const [catalogCategoryFilter, setCatalogCategoryFilter] = useState<'all' | 'frames' | 'gifts'>('all');
   const [newProductForm, setNewProductForm] = useState({
@@ -537,7 +544,9 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
 
   const fetchProducts = async () => {
     try {
-      const res = await fetch('/api/products');
+      const res = await fetch('/api/admin/products', {
+        headers: { Authorization: `Bearer ${adminToken}` }
+      });
       if (res.ok) {
         const data = await res.json();
         setProductsList(data.products || []);
@@ -1665,9 +1674,18 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
     setEditingPriceProduct(product);
     setEditPriceForm({
       price: Number(product.price || 0),
-      originalPrice: Number(product.originalPrice || (product.price ? product.price + 100 : 349)),
-      stock: typeof product.stock === 'number' ? product.stock : 100,
-      isTrending: Boolean(product.isTrending || product.is_trending)
+      originalPrice: Number(product.originalPrice || product.original_price || (product.price ? product.price + 100 : 349)),
+      stock: typeof product.stock === 'number' ? product.stock : 500,
+      isTrending: Boolean(product.isTrending || product.is_trending),
+      isActive: product.isActive !== false && product.is_active !== false,
+      sizes: Array.isArray(product.sizes)
+        ? product.sizes.map((s: any) => ({
+            size: s.size,
+            label: s.label || s.size,
+            price: Number(s.price || 0),
+            originalPrice: Number(s.originalPrice || s.price + 100)
+          }))
+        : []
     });
   };
 
@@ -1682,7 +1700,9 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
           price: editPriceForm.price,
           originalPrice: editPriceForm.originalPrice,
           stock: editPriceForm.stock,
-          isTrending: editPriceForm.isTrending ? 1 : 0
+          isTrending: editPriceForm.isTrending ? 1 : 0,
+          isActive: editPriceForm.isActive,
+          sizes: editPriceForm.sizes
         })
       });
       if (response.status === 401 || response.status === 403) {
@@ -1693,11 +1713,41 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
         await fetchProducts();
         setEditingPriceProduct(null);
       } else {
-        alert('Failed saving price');
+        alert('Failed saving product updates');
       }
     } catch (e: any) {
-      alert(e.message || 'Error updating price');
+      alert(e.message || 'Error updating product');
     }
+  };
+
+  const handleToggleProductActive = async (product: any) => {
+    try {
+      const nextActive = !(product.isActive !== false && product.is_active !== false);
+      await fetch('/api/admin/products', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+        body: JSON.stringify({
+          ...product,
+          isActive: nextActive
+        })
+      });
+      await fetchProducts();
+    } catch (e) {}
+  };
+
+  const handleToggleProductStock = async (product: any) => {
+    try {
+      const currentlyOut = product.stock === 0 || product.stock === '0';
+      await fetch('/api/admin/products', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+        body: JSON.stringify({
+          ...product,
+          stock: currentlyOut ? 500 : 0
+        })
+      });
+      await fetchProducts();
+    } catch (e) {}
   };
 
   const handleToggleProductBogo = async (product: any) => {
@@ -3908,9 +3958,34 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                               onClick={() => handleOpenPriceModal(product)}
                               className="w-full py-2 bg-[#2C7BE5] hover:bg-[#1E68D0] text-white text-xs font-semibold rounded-xl transition cursor-pointer flex items-center justify-center gap-1 shadow-xs"
                             >
-                              <span>Edit Price &amp; Stock</span>
+                              <span>Edit Prices, Sizes &amp; Stock</span>
                               <ArrowRight className="h-3.5 w-3.5" />
                             </button>
+
+                            <div className="grid grid-cols-2 gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleToggleProductActive(product)}
+                                className={`py-1.5 px-2 rounded-xl text-[10px] font-semibold border transition cursor-pointer ${
+                                  product.isActive !== false && product.is_active !== false
+                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                                    : 'bg-neutral-100 text-neutral-600 border-neutral-300 hover:bg-neutral-200'
+                                }`}
+                              >
+                                {product.isActive !== false && product.is_active !== false ? '✓ Live' : 'Hidden'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleToggleProductStock(product)}
+                                className={`py-1.5 px-2 rounded-xl text-[10px] font-semibold border transition cursor-pointer ${
+                                  isOutOfStock
+                                    ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+                                    : 'bg-blue-50 text-[#1E68D0] border-blue-200 hover:bg-blue-100'
+                                }`}
+                              >
+                                {isOutOfStock ? 'Set In Stock' : 'Mark Out of Stock'}
+                              </button>
+                            </div>
 
                             <button
                               type="button"
@@ -4997,44 +5072,95 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
               )}
 
               <div>
-                <label className="text-[11px] font-semibold uppercase text-neutral-600 block mb-1">Stock Quantity (Units)</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-[11px] font-semibold uppercase text-neutral-600">Stock Quantity (Units)</label>
+                  <button
+                    type="button"
+                    onClick={() => setEditPriceForm({ ...editPriceForm, stock: editPriceForm.stock === 0 ? 500 : 0 })}
+                    className="text-[10px] font-semibold text-[#2C7BE5] hover:underline cursor-pointer"
+                  >
+                    {editPriceForm.stock === 0 ? 'Restore to 500' : 'Set Out of Stock (0)'}
+                  </button>
+                </div>
                 <input 
                   type="number" 
+                  min={0}
                   value={editPriceForm.stock} 
-                  onChange={(e) => setEditPriceForm({ ...editPriceForm, stock: Number(e.target.value) })}
+                  onChange={(e) => setEditPriceForm({ ...editPriceForm, stock: Math.max(0, Number(e.target.value) || 0) })}
                   className="w-full border border-neutral-300 rounded-xl px-3 py-2 font-mono text-sm"
                 />
               </div>
 
-              {Array.isArray(editingPriceProduct.sizes) && editingPriceProduct.sizes.length > 0 && (
-                <div className="p-3 rounded-xl bg-neutral-50 border border-neutral-200 space-y-1.5">
+              {editPriceForm.sizes.length > 0 && (
+                <div className="p-3 rounded-xl bg-neutral-50 border border-neutral-200 space-y-2 max-h-52 overflow-y-auto">
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500 block">
-                    Available Size Variants
+                    Per-Size Selling Price &amp; MRP (₹)
                   </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {editingPriceProduct.sizes.map((s: any) => (
-                      <span
-                        key={s.size}
-                        className="px-2 py-1 rounded-lg bg-white border border-neutral-200 text-[11px] font-mono text-neutral-700"
-                      >
-                        {s.label || s.size} · ₹{s.price}
-                      </span>
+                  <div className="space-y-1.5">
+                    {editPriceForm.sizes.map((s, idx) => (
+                      <div key={s.size} className="grid grid-cols-12 items-center gap-2 bg-white p-1.5 rounded-lg border border-neutral-200">
+                        <span className="col-span-4 font-mono text-[11px] font-semibold text-neutral-800 truncate">
+                          {s.label || s.size}
+                        </span>
+                        <div className="col-span-4">
+                          <input
+                            type="number"
+                            min={1}
+                            value={s.price}
+                            onChange={(e) => {
+                              const next = [...editPriceForm.sizes];
+                              next[idx] = { ...next[idx], price: Number(e.target.value) || 0 };
+                              setEditPriceForm({ ...editPriceForm, sizes: next });
+                            }}
+                            className="w-full border border-neutral-300 rounded-md px-2 py-1 font-mono text-xs font-bold"
+                            title="Selling Price (₹)"
+                          />
+                        </div>
+                        <div className="col-span-4">
+                          <input
+                            type="number"
+                            min={1}
+                            value={s.originalPrice}
+                            onChange={(e) => {
+                              const next = [...editPriceForm.sizes];
+                              next[idx] = { ...next[idx], originalPrice: Number(e.target.value) || 0 };
+                              setEditPriceForm({ ...editPriceForm, sizes: next });
+                            }}
+                            className="w-full border border-neutral-200 rounded-md px-2 py-1 font-mono text-xs text-neutral-500"
+                            title="MRP (₹)"
+                          />
+                        </div>
+                      </div>
                     ))}
                   </div>
                 </div>
               )}
 
-              <div className="flex items-center gap-2 pt-1 border-t border-neutral-100">
-                <input
-                  type="checkbox"
-                  id="edit-bogo-toggle"
-                  checked={editPriceForm.isTrending}
-                  onChange={(e) => setEditPriceForm({ ...editPriceForm, isTrending: e.target.checked })}
-                  className="h-4 w-4 rounded accent-[#2C7BE5] cursor-pointer"
-                />
-                <label htmlFor="edit-bogo-toggle" className="text-xs font-semibold text-neutral-800 cursor-pointer">
-                  Eligible for 1+1 (Buy 1 Get 1 Free) Launch Offer
-                </label>
+              <div className="space-y-2 pt-1 border-t border-neutral-100">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="edit-active-toggle"
+                    checked={editPriceForm.isActive}
+                    onChange={(e) => setEditPriceForm({ ...editPriceForm, isActive: e.target.checked })}
+                    className="h-4 w-4 rounded accent-[#2C7BE5] cursor-pointer"
+                  />
+                  <label htmlFor="edit-active-toggle" className="text-xs font-semibold text-neutral-800 cursor-pointer">
+                    Visible on Live Storefront (uncheck to Hide product)
+                  </label>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="edit-bogo-toggle"
+                    checked={editPriceForm.isTrending}
+                    onChange={(e) => setEditPriceForm({ ...editPriceForm, isTrending: e.target.checked })}
+                    className="h-4 w-4 rounded accent-[#2C7BE5] cursor-pointer"
+                  />
+                  <label htmlFor="edit-bogo-toggle" className="text-xs font-semibold text-neutral-800 cursor-pointer">
+                    Eligible for 1+1 (Buy 1 Get 1 Free) Launch Offer
+                  </label>
+                </div>
               </div>
             </div>
 

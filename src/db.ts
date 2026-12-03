@@ -659,4 +659,21 @@ export async function getProductPrices(): Promise<Record<string, number>> {
   return prices;
 }
 
+export async function getProductSizePrices(): Promise<Record<string, Record<string, number>>> {
+  const { data, error } = await supabase.from('products').select('id, sizes_json');
+  if (error || !data) return {};
+  const map: Record<string, Record<string, number>> = {};
+  for (const item of data) {
+    if (item.id && Array.isArray(item.sizes_json)) {
+      map[item.id] = {};
+      for (const sz of item.sizes_json) {
+        if (sz?.size && typeof sz.price === 'number') {
+          map[item.id][sz.size] = sz.price;
+        }
+      }
+    }
+  }
+  return map;
+}
+
 

@@ -203,19 +203,28 @@ export const fetchLiveCatalogShapes = async (): Promise<MagnetShape[]> => {
     if (!data.products || data.products.length === 0) return BASE_SHAPES;
 
     const dbMap = new Map(data.products.map((p: any) => [p.id, p]));
-    return BASE_SHAPES.map(base => {
-      const dbProduct: any = dbMap.get(base.id);
-      if (!dbProduct) return base;
-      return {
-        ...base,
-        name: dbProduct.name || base.name,
-        price: Number(dbProduct.price || base.price),
-        originalPrice: Number(dbProduct.originalPrice || base.originalPrice),
-        dimensions: dbProduct.dimensions || base.dimensions,
-        description: dbProduct.description || base.description,
-        isTrending: Boolean(dbProduct.isTrending ?? true)
-      };
-    });
+    return BASE_SHAPES
+      .filter((base) => {
+        const dbProduct: any = dbMap.get(base.id);
+        return !dbProduct || dbProduct.isActive !== false;
+      })
+      .map(base => {
+        const dbProduct: any = dbMap.get(base.id);
+        if (!dbProduct) return base;
+        return {
+          ...base,
+          name: dbProduct.name || base.name,
+          price: Number(dbProduct.price ?? base.price),
+          originalPrice: Number(dbProduct.originalPrice ?? dbProduct.original_price ?? base.originalPrice),
+          dimensions: dbProduct.dimensions || base.dimensions,
+          description: dbProduct.description || base.description,
+          tagline: dbProduct.tagline || base.tagline,
+          sizes: Array.isArray(dbProduct.sizes) && dbProduct.sizes.length > 0 ? dbProduct.sizes : base.sizes,
+          stock: typeof dbProduct.stock === 'number' ? dbProduct.stock : 500,
+          isActive: dbProduct.isActive !== false,
+          isTrending: Boolean(dbProduct.isTrending ?? dbProduct.is_trending ?? true)
+        };
+      });
   } catch (err) {
     console.error('fetchLiveCatalogShapes error:', err);
     return BASE_SHAPES;
