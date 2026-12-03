@@ -2806,10 +2806,82 @@ app.post("/api/admin/orders/:id/sync-shiprocket", requireAdmin, async (req, res)
     });
   }
 
-  // Retries aware of partial success: do not recreate if shipment was already established
+  const shiprocketToken = await getShiprocketToken();
+  if (!shiprocketToken) {
+    return res.status(503).json({ error: "Shiprocket credentials missing or authentication failed. Set SHIPROCKET_EMAIL and SHIPROCKET_PASSWORD." });
+  }
+
+  // Helper to call Shiprocket /v1/external/courier/generate/label once AWB is assigned
+  const generateShiprocketLabel = async (sId: number | string): Promise<string | null> => {
+    try {
+      const lblRes = await fetch("https://apiv2.shiprocket.in/v1/external/courier/generate/label", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${shiprocketToken}` },
+        body: JSON.stringify({ shipment_id: [Number(sId)] })
+      });
+      const lblData: any = await lblRes.json().catch(() => ({}));
+      if (lblRes.ok && lblData.label_url) {
+        return String(lblData.label_url);
+      }
+      console.warn(`[Shiprocket] Label generation pending for shipment ${sId}:`, lblData);
+    } catch (lblErr) {
+      console.error("Shiprocket label generation error:", lblErr);
+    }
+    return null;
+  };
+
+  // Retries aware of partial success: if shipment already exists, assign missing AWB and/or generate missing label without recreating shipment
   if (order.shipmentId) {
-    return res.status(400).json({ 
-      error: `Order already has an active Shiprocket shipment (#${order.shipmentId}). AWB: ${order.trackingNumber || 'Pending assignment'}. Use Print Label or Request Pickup.` 
+    let existingAwb = order.trackingNumber && order.trackingNumber !== "UNASSIGNED" ? order.trackingNumber : "";
+    let existingCourier = order.courierName || "";
+    let existingLabelUrl = (order as any).shiprocketLabelUrl || null;
+
+    if (!existingAwb) {
+      try {
+        const awbRes = await fetch("https://apiv2.shiprocket.in/v1/external/courier/assign/awb", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${shiprocketToken}` },
+          body: JSON.stringify({ shipment_id: order.shipmentId })
+        });
+        const awbData: any = await awbRes.json().catch(() => ({}));
+        if (awbRes.ok && awbData.response?.data?.awb_code) {
+          existingAwb = awbData.response.data.awb_code;
+          existingCourier = awbData.response.data.courier_name || existingCourier;
+        }
+      } catch (e) {
+        console.error("Shiprocket retry AWB error:", e);
+      }
+    }
+
+    if (existingAwb && !existingLabelUrl) {
+      existingLabelUrl = await generateShiprocketLabel(order.shipmentId);
+    }
+
+    if (existingAwb) order.trackingNumber = existingAwb;
+    if (existingCourier) order.courierName = existingCourier;
+    if (existingLabelUrl) (order as any).shiprocketLabelUrl = existingLabelUrl;
+
+    try {
+      await DB.supabase.from("orders").update({
+        tracking_number: existingAwb || null,
+        courier_name: existingCourier || null,
+        shiprocket_label_url: existingLabelUrl || null
+      }).eq("id", order.id);
+    } catch {}
+
+    await DB.updateOrder(order);
+    return res.json({
+      success: true,
+      order,
+      isRealShipment: true,
+      awbAssigned: !!existingAwb,
+      labelGenerated: !!existingLabelUrl,
+      shiprocket: {
+        shipment_id: order.shipmentId,
+        awb_code: existingAwb || null,
+        courier_name: existingCourier || null,
+        label_url: existingLabelUrl || null
+      }
     });
   }
 
@@ -2823,11 +2895,6 @@ app.post("/api/admin/orders/:id/sync-shiprocket", requireAdmin, async (req, res)
   const parcelLength = (customLength > 0) ? customLength : 15;
   const parcelBreadth = (customBreadth > 0) ? customBreadth : 15;
   const parcelHeight = (customHeight > 0) ? customHeight : 5;
-
-  const shiprocketToken = await getShiprocketToken();
-  if (!shiprocketToken) {
-    return res.status(503).json({ error: "Shiprocket credentials missing or authentication failed. Set SHIPROCKET_EMAIL and SHIPROCKET_PASSWORD." });
-  }
 
   try {
     const pickupLocRes = await fetch("https://apiv2.shiprocket.in/v1/external/settings/company/pickup", { 
@@ -2905,6 +2972,12 @@ app.post("/api/admin/orders/:id/sync-shiprocket", requireAdmin, async (req, res)
       }
     }
 
+    // Step 3: Automatically generate official Shiprocket PDF label once AWB is assigned
+    let finalLabelUrl: string | null = null;
+    if (finalAwb && shipmentId) {
+      finalLabelUrl = await generateShiprocketLabel(shipmentId);
+    }
+
     // Persist Shiprocket identifiers immediately into DB so retries never duplicate shipments
     order.shipmentId = shipmentId;
     order.shiprocketOrderId = shipData.order_id;
@@ -2914,13 +2987,17 @@ app.post("/api/admin/orders/:id/sync-shiprocket", requireAdmin, async (req, res)
     if (finalCourier) {
       order.courierName = finalCourier;
     }
+    if (finalLabelUrl) {
+      (order as any).shiprocketLabelUrl = finalLabelUrl;
+    }
 
     try {
       await DB.supabase.from("orders").update({
         shipment_id: shipmentId,
         shiprocket_order_id: shipData.order_id,
         tracking_number: finalAwb || null,
-        courier_name: finalCourier || null
+        courier_name: finalCourier || null,
+        shiprocket_label_url: finalLabelUrl || null
       }).eq("id", order.id);
     } catch (dbSyncErr) {
       console.warn("Immediate shipment identifier update notice:", dbSyncErr);
@@ -2928,9 +3005,10 @@ app.post("/api/admin/orders/:id/sync-shiprocket", requireAdmin, async (req, res)
 
     order.history.push({ 
       status: order.status, 
+      actor: "Admin · Shiprocket",
       timestamp: new Date().toISOString(), 
       note: finalAwb 
-        ? `Shiprocket shipment #${shipmentId} created with live AWB ${finalAwb} via ${finalCourier || 'Courier'}.`
+        ? `Shiprocket shipment #${shipmentId} created with AWB ${finalAwb} (${finalCourier || 'Courier'})${finalLabelUrl ? ' and AWB label PDF generated' : ''}.`
         : `Shiprocket shipment #${shipmentId} created (order #${shipData.order_id}). AWB assignment pending.`
     });
     await DB.updateOrder(order);
@@ -2940,11 +3018,13 @@ app.post("/api/admin/orders/:id/sync-shiprocket", requireAdmin, async (req, res)
       order, 
       isRealShipment: true, 
       awbAssigned: !!finalAwb,
+      labelGenerated: !!finalLabelUrl,
       shiprocket: { 
         ...shipData, 
         shipment_id: shipmentId, 
         awb_code: finalAwb || null, 
-        courier_name: finalCourier || null 
+        courier_name: finalCourier || null,
+        label_url: finalLabelUrl || null
       } 
     });
   } catch (shipErr: any) {

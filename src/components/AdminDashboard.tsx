@@ -763,89 +763,147 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
   };
 
   const handleGeneratePDFLabel = (order: any) => {
-    if (order.shiprocketLabelUrl) {
-      window.open(order.shiprocketLabelUrl, '_blank');
+    if (!order.shiprocketLabelUrl) {
+      alert("Shiprocket AWB Label is not generated yet. Click 'Create Shipment' and assign an AWB first.");
       return;
     }
-    const trackingNum = order.trackingNumber;
-    if (!trackingNum) {
-      alert("No AWB tracking number assigned yet. Create a Shiprocket shipment first.");
-      return;
-    }
+    window.open(order.shiprocketLabelUrl, '_blank');
+  };
 
+  // Direct A6 (105mm x 148mm) GST Tax Invoice PDF for compact parcel inclusion
+  const handleDownloadTaxInvoiceA6PDF = (order: any) => {
     try {
       const doc = new jsPDF({
         orientation: 'portrait',
         unit: 'mm',
-        format: [100, 150]
+        format: [105, 148]
       });
 
-      doc.setDrawColor(0, 0, 0);
-      doc.setLineWidth(1);
-      doc.rect(4, 4, 92, 142);
+      const invNo = `INV-${String(order.id || '').replace(/^KRIA-/, '')}`;
+      const invDate = new Date(order.createdAt || Date.now()).toLocaleDateString('en-IN');
+      const totalVal = Number(order.grandTotal || 0);
+      const taxable = +(totalVal / 1.18).toFixed(2);
+      const gst = +(totalVal - taxable).toFixed(2);
 
-      doc.setLineWidth(0.5);
-      doc.line(4, 25, 96, 25);
-      doc.line(4, 55, 96, 55);
-      doc.line(4, 110, 96, 110);
+      // Outer border
+      doc.setDrawColor(30, 41, 59);
+      doc.setLineWidth(0.4);
+      doc.rect(4, 4, 97, 140);
 
-      doc.setFont("Helvetica", "bold");
-      doc.setFontSize(13);
-      doc.text((order.courierName || "SHIPROCKET EXPRESS").toUpperCase(), 8, 12);
-      
-      doc.setFont("Helvetica", "normal");
+      // Header
+      doc.setFont('Helvetica', 'bold');
+      doc.setFontSize(11);
+      doc.text((businessSettings.company_name || 'KRIA STUDIO').toUpperCase(), 7, 11);
       doc.setFontSize(7.5);
-      doc.text("PREPAID AIR EXPRESS · FULFILLMENT CARRIER", 8, 17);
-      
-      doc.setFont("Helvetica", "bold");
-      doc.setFontSize(8.5);
-      doc.text("AWB REF: " + trackingNum, 8, 22);
+      doc.text('GST TAX INVOICE', 98, 11, { align: 'right' });
 
-      // Barcode simulation
-      let startX = 8;
-      for (let i = 0; i < 40; i++) {
-        const charCode = trackingNum.charCodeAt(i % trackingNum.length) || 48;
-        const thickness = (charCode % 3 === 0) ? 1.4 : ((charCode % 2 === 0) ? 0.9 : 0.4);
-        doc.setFillColor(0, 0, 0);
-        doc.rect(startX, 33, thickness, 14, 'F');
-        startX += thickness + 0.8;
+      doc.setFont('Helvetica', 'normal');
+      doc.setFontSize(6.5);
+      doc.text(`${warehouseForm.address1 || 'Hyderabad Facility'}, ${warehouseForm.city || 'Hyderabad'} - ${warehouseForm.pincode || '500085'}`, 7, 15.5);
+      doc.text(`GSTIN: ${businessSettings.gstin || warehouseForm.gstin || '36AAAFK7892P1Z0'}`, 7, 19);
+
+      doc.line(4, 22, 101, 22);
+
+      // Invoice & Order Meta
+      doc.setFont('Helvetica', 'bold');
+      doc.setFontSize(7);
+      doc.text(`Invoice: ${invNo}`, 7, 26.5);
+      doc.text(`Date: ${invDate}`, 98, 26.5, { align: 'right' });
+      doc.setFont('Helvetica', 'normal');
+      doc.setFontSize(6.5);
+      doc.text(`Order: ${order.id}`, 7, 30.5);
+      doc.text(`Payment: PREPAID (${order.transactionId ? String(order.transactionId).slice(0, 18) : 'Verified'})`, 98, 30.5, { align: 'right' });
+
+      doc.line(4, 33, 101, 33);
+
+      // Billed & Shipped To
+      doc.setFont('Helvetica', 'bold');
+      doc.setFontSize(6.5);
+      doc.text('BILLED & SHIPPED TO:', 7, 37.5);
+      doc.setFontSize(8);
+      doc.text(String(order.shippingDetails?.fullName || 'Customer'), 7, 42);
+      doc.setFont('Helvetica', 'normal');
+      doc.setFontSize(6.8);
+      const addrLines = doc.splitTextToSize(
+        `${order.shippingDetails?.address || ''}, ${order.shippingDetails?.city || ''}, ${order.shippingDetails?.state || ''} - ${order.shippingDetails?.pincode || ''}`,
+        91
+      );
+      let y = 46;
+      addrLines.slice(0, 3).forEach((ln: string) => {
+        doc.text(ln, 7, y);
+        y += 3.5;
+      });
+      doc.text(`Phone: ${order.shippingDetails?.phone || 'N/A'}`, 7, y + 1);
+      y += 4;
+
+      doc.line(4, y, 101, y);
+      y += 4.5;
+
+      // Items Table Header
+      doc.setFillColor(241, 245, 249);
+      doc.rect(5, y - 3.2, 95, 5, 'F');
+      doc.setFont('Helvetica', 'bold');
+      doc.setFontSize(6.5);
+      doc.text('ITEM', 7, y);
+      doc.text('QTY', 68, y, { align: 'center' });
+      doc.text('RATE', 81, y, { align: 'right' });
+      doc.text('AMT', 98, y, { align: 'right' });
+      y += 4.5;
+
+      doc.setFont('Helvetica', 'normal');
+      doc.setFontSize(6.5);
+      (order.cart || []).forEach((item: any) => {
+        const title = `${item.shapeName || item.shapeId || 'Custom Frame'} (${item.selectedSize || 'Std'})`;
+        const shortTitle = title.length > 36 ? title.slice(0, 34) + '..' : title;
+        const qty = Number(item.quantity || 1);
+        const rate = Number(item.price || 0);
+        doc.text(shortTitle, 7, y);
+        doc.text(String(qty), 68, y, { align: 'center' });
+        doc.text(`Rs.${rate}`, 81, y, { align: 'right' });
+        doc.text(`Rs.${rate * qty}`, 98, y, { align: 'right' });
+        y += 4.2;
+      });
+
+      y = Math.max(y + 4, 106);
+      doc.line(4, y, 101, y);
+      y += 4.5;
+
+      // Totals & GST Breakdown
+      doc.setFontSize(6.8);
+      doc.text('Items Subtotal:', 52, y);
+      doc.text(`Rs.${order.subtotal || totalVal}`, 98, y, { align: 'right' });
+      y += 4;
+
+      if (Number(order.bulkDiscount || 0) > 0) {
+        doc.text('Discount:', 52, y);
+        doc.text(`-Rs.${order.bulkDiscount}`, 98, y, { align: 'right' });
+        y += 4;
       }
 
-      doc.setFont("Helvetica", "bold");
-      doc.setFontSize(7.5);
-      doc.text("DELIVER TO:", 8, 61);
-      doc.setFontSize(11);
-      doc.text((order.shippingDetails?.fullName || "CUSTOMER").toUpperCase(), 8, 67);
-      
-      doc.setFont("Helvetica", "normal");
-      doc.setFontSize(9);
-      const splitAddress = doc.splitTextToSize(order.shippingDetails?.address || "Address", 84);
-      let currentY = 73;
-      splitAddress.forEach((line: string) => {
-        doc.text(line, 8, currentY);
-        currentY += 4.5;
-      });
+      doc.text('Shipping:', 52, y);
+      doc.text(Number(order.deliveryCharge || 0) === 0 ? 'Free' : `Rs.${order.deliveryCharge}`, 98, y, { align: 'right' });
+      y += 4;
 
-      doc.setFont("Helvetica", "bold");
-      doc.setFontSize(10);
-      doc.text(`${(order.shippingDetails?.city || '').toUpperCase()}, ${(order.shippingDetails?.state || '').toUpperCase()} - ${order.shippingDetails?.pincode || ''}`, 8, currentY + 3);
-      doc.setFont("Helvetica", "normal");
-      doc.setFontSize(8);
-      doc.text(`Phone: ${order.shippingDetails?.phone || 'N/A'}`, 8, currentY + 8);
+      doc.text('Taxable Value:', 52, y);
+      doc.text(`Rs.${taxable.toFixed(2)}`, 98, y, { align: 'right' });
+      y += 4;
 
-      doc.setFont("Helvetica", "bold");
-      doc.setFontSize(7);
-      doc.text("RETURN TO SENDER:", 8, 116);
-      doc.setFontSize(8);
-      doc.text((warehouseForm.name || "KRIA STUDIO").toUpperCase(), 8, 121);
-      doc.setFont("Helvetica", "normal");
-      doc.setFontSize(7);
-      doc.text(warehouseForm.address1 || "Radha Krishna Rd, KPHB", 8, 125);
-      doc.text(`${warehouseForm.city || "Hyderabad"}, ${warehouseForm.state || "Telangana"} - ${warehouseForm.pincode || "500085"}`, 8, 129);
+      doc.text('18% GST (CGST 9% + SGST 9%):', 52, y);
+      doc.text(`Rs.${gst.toFixed(2)}`, 98, y, { align: 'right' });
+      y += 4.5;
 
-      doc.save(`kria_label_${order.id}.pdf`);
+      doc.setFont('Helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.text('GRAND TOTAL PAID:', 52, y);
+      doc.text(`Rs.${totalVal}`, 98, y, { align: 'right' });
+
+      doc.setFont('Helvetica', 'normal');
+      doc.setFontSize(5.8);
+      doc.text('Computer generated A6 GST Tax Invoice · Inclusive of 18% GST', 52.5, 141, { align: 'center' });
+
+      doc.save(`${invNo}_A6.pdf`);
     } catch (err: any) {
-      alert("Label generation failed: " + err.message);
+      alert('Failed to generate A6 Tax Invoice PDF: ' + err.message);
     }
   };
 
@@ -3666,23 +3724,28 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
 
                 <div className="pt-2 border-t border-slate-100 space-y-2">
                   <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
-                    Documents
+                    Documents (2 Printed Docs)
                   </span>
                   <div className="grid grid-cols-2 gap-2">
                     <button
-                      onClick={() => setIsPrintTaxInvoiceOpen(selectedOrder)}
+                      onClick={() => handleDownloadTaxInvoiceA6PDF(selectedOrder)}
                       className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-left transition cursor-pointer"
                     >
-                      <div className="font-semibold text-slate-900 text-xs">Tax Invoice</div>
-                      <div className="text-[10px] text-emerald-700 font-semibold mt-0.5">Available · Print</div>
+                      <div className="font-semibold text-slate-900 text-xs">GST Tax Invoice (A6)</div>
+                      <div className="text-[10px] text-emerald-700 font-semibold mt-0.5">Download A6 PDF · Inside parcel</div>
                     </button>
                     <button
                       onClick={() => handleGeneratePDFLabel(selectedOrder)}
-                      className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-left transition cursor-pointer"
+                      disabled={!selectedOrder.shiprocketLabelUrl}
+                      className={`p-2.5 rounded-xl border text-left transition ${
+                        selectedOrder.shiprocketLabelUrl
+                          ? 'border-emerald-200 bg-emerald-50/60 hover:bg-emerald-100/70 cursor-pointer'
+                          : 'border-slate-200 bg-slate-50 opacity-60 cursor-not-allowed'
+                      }`}
                     >
-                      <div className="font-semibold text-slate-900 text-xs">AWB Label</div>
-                      <div className="text-[10px] text-slate-500 font-semibold mt-0.5">
-                        {selectedOrder.trackingNumber && selectedOrder.trackingNumber !== 'UNASSIGNED' ? 'Ready · Print' : 'Pending'}
+                      <div className="font-semibold text-slate-900 text-xs">Shiprocket AWB Label</div>
+                      <div className={`text-[10px] font-semibold mt-0.5 ${selectedOrder.shiprocketLabelUrl ? 'text-emerald-700' : 'text-amber-700'}`}>
+                        {selectedOrder.shiprocketLabelUrl ? 'Download AWB Label · Paste outside' : 'Pending · Assign AWB first'}
                       </div>
                     </button>
                   </div>
