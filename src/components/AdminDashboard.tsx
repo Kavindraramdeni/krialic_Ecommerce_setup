@@ -671,6 +671,94 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
     }
   };
 
+  const handleRetryNotification = async (orderId: string, logId: string) => {
+    setIsUpdatingStatus(orderId);
+    try {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(orderId)}/notifications/${encodeURIComponent(logId)}/retry`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${adminToken}` }
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Retry failed');
+      if (data.order) {
+        setOrders(prev => prev.map(o => o.id === orderId ? data.order : o));
+        if (selectedOrder?.id === orderId) setSelectedOrder(data.order);
+      }
+      setActionLog(prev => [`[${new Date().toLocaleTimeString()}] 🔔 Retried notification (${data.sent ? 'SENT' : 'FAILED'}) for #${orderId}`, ...prev]);
+    } catch (err: any) {
+      alert('Notification retry error: ' + err.message);
+    } finally {
+      setIsUpdatingStatus(null);
+    }
+  };
+
+  const handlePrintPackingSlip = (order: any) => {
+    const win = window.open('', '_blank', 'width=720,height=900');
+    if (!win) {
+      alert('Please allow pop-ups to print the packing slip.');
+      return;
+    }
+    const itemsRows = (order.cart || []).map((item: any, idx: number) => `
+      <tr>
+        <td style="padding:8px;border-bottom:1px solid #e2e8f0;font-weight:600;">${idx + 1}. ${item.shapeName || item.shapeId}</td>
+        <td style="padding:8px;border-bottom:1px solid #e2e8f0;font-family:monospace;">${item.selectedSize || 'Standard'}</td>
+        <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:center;font-weight:700;">${item.quantity || 1}</td>
+        <td style="padding:8px;border-bottom:1px solid #e2e8f0;font-size:11px;color:#475569;">${(item.cropMode || 'fill').toUpperCase()}${item.captionText ? ` · "${item.captionText}"` : ''}</td>
+        <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:center;">[ &nbsp; ] QC</td>
+      </tr>
+    `).join('');
+
+    win.document.write(`
+      <!doctype html>
+      <html>
+        <head>
+          <title>Packing Slip - ${order.id}</title>
+          <style>
+            body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; padding: 28px; color: #0f172a; }
+            .header { display: flex; justify-content: space-between; border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 18px; }
+            .box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; margin-bottom: 18px; font-size: 12px; line-height: 1.5; }
+            table { width: 100%; border-collapse: collapse; font-size: 12px; }
+            th { text-align: left; background: #f1f5f9; padding: 8px; border-bottom: 1px solid #cbd5e1; font-size: 11px; text-transform: uppercase; }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <div>
+              <h2 style="margin:0;font-size:20px;">KRIA STUDIO · PACKING SLIP</h2>
+              <div style="font-size:11px;color:#64748b;margin-top:4px;">Order ID: <strong>${order.id}</strong> · Date: ${new Date(order.createdAt || Date.now()).toLocaleDateString('en-IN')}</div>
+            </div>
+            <div style="text-align:right;font-size:11px;">
+              <div><strong>Courier:</strong> ${order.courierName || 'Pending'}</div>
+              <div><strong>AWB:</strong> ${order.trackingNumber || 'Unassigned'}</div>
+            </div>
+          </div>
+          <div class="box">
+            <div style="font-size:10px;text-transform:uppercase;color:#64748b;font-weight:700;">Ship To</div>
+            <div style="font-weight:700;font-size:14px;">${order.shippingDetails?.fullName || 'Customer'}</div>
+            <div>${order.shippingDetails?.address || ''}</div>
+            <div>${order.shippingDetails?.city || ''}, ${order.shippingDetails?.state || ''} - <strong>${order.shippingDetails?.pincode || ''}</strong></div>
+            <div>Phone: <strong>${order.shippingDetails?.phone || ''}</strong></div>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Frame / Keepsake</th>
+                <th>Size</th>
+                <th style="text-align:center;">Qty</th>
+                <th>Specs / Caption</th>
+                <th style="text-align:center;">Check</th>
+              </tr>
+            </thead>
+            <tbody>${itemsRows}</tbody>
+          </table>
+          <p style="margin-top:24px;font-size:11px;color:#64748b;">Internal Warehouse Packing Slip — Do not include pricing on gift orders.</p>
+          <script>window.onload = function() { setTimeout(function(){ window.print(); }, 200); };</script>
+        </body>
+      </html>
+    `);
+    win.document.close();
+  };
+
   const handleGeneratePDFLabel = (order: any) => {
     if (order.shiprocketLabelUrl) {
       window.open(order.shiprocketLabelUrl, '_blank');
@@ -3583,42 +3671,70 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                     <span>Invoice no.</span>
                     <span className="font-mono text-neutral-700">INV-{selectedOrder.id.replace(/^KRIA-/, '')}</span>
                   </div>
-                  <div className="flex justify-between text-neutral-500 text-[11px]">
-                    <span>Taxable value - GST</span>
-                    <span className="font-mono text-neutral-700">
-                      ₹{Math.round(selectedOrder.grandTotal * 0.82)} + ₹{Math.round(selectedOrder.grandTotal * 0.18)}
-                    </span>
-                  </div>
+                  {(() => {
+                    const totalVal = Number(selectedOrder.grandTotal || 0);
+                    const taxable = +(totalVal / 1.18).toFixed(2);
+                    const gst = +(totalVal - taxable).toFixed(2);
+                    return (
+                      <>
+                        <div className="flex justify-between text-neutral-500 text-[11px]">
+                          <span>Taxable value (18% GST incl.)</span>
+                          <span className="font-mono text-neutral-700">₹{taxable.toFixed(2)} + ₹{gst.toFixed(2)} GST</span>
+                        </div>
+                        <p className="text-[10px] text-amber-700 bg-amber-50/70 border border-amber-200/70 rounded-lg px-2.5 py-1.5">
+                          Note: Tax &amp; shipping GST treatment should be validated with your CA against your GST registration.
+                        </p>
+                      </>
+                    );
+                  })()}
                 </div>
 
-                <div className="pt-2 flex items-center gap-2">
-                  <button
-                    onClick={() => setIsPrintTaxInvoiceOpen(selectedOrder)}
-                    className="py-2 px-4 rounded-full border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-900 text-xs font-semibold tracking-wide transition cursor-pointer shadow-2xs"
-                  >
-                    Download GST Invoice
-                  </button>
-                  {selectedOrder.status !== 'Refunded' && (
+                {/* Documents Hub: Tax Invoice, Packing Slip, Shipping Label together */}
+                <div className="pt-2 border-t border-neutral-100 space-y-2">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-400 font-bold block">
+                    Order Documents
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
-                      onClick={() => {
-                        setIsRefundModalOpen({ order: selectedOrder });
-                        setRefundForm({ amount: selectedOrder.grandTotal, reason: 'Customer requested refund' });
-                      }}
-                      className="py-2 px-4 rounded-full bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-xs font-semibold transition cursor-pointer"
+                      onClick={() => setIsPrintTaxInvoiceOpen(selectedOrder)}
+                      className="py-2 px-3.5 rounded-full border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-900 text-xs font-semibold tracking-wide transition cursor-pointer shadow-2xs"
                     >
-                      Issue refund
+                      Tax Invoice
                     </button>
-                  )}
+                    <button
+                      onClick={() => handlePrintPackingSlip(selectedOrder)}
+                      className="py-2 px-3.5 rounded-full border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-900 text-xs font-semibold tracking-wide transition cursor-pointer shadow-2xs"
+                    >
+                      Packing Slip
+                    </button>
+                    <button
+                      onClick={() => handleGeneratePDFLabel(selectedOrder)}
+                      className="py-2 px-3.5 rounded-full border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-900 text-xs font-semibold tracking-wide transition cursor-pointer shadow-2xs"
+                    >
+                      AWB Label
+                    </button>
+                    {selectedOrder.status !== 'Refunded' && (
+                      <button
+                        onClick={() => {
+                          setIsRefundModalOpen({ order: selectedOrder });
+                          setRefundForm({ amount: selectedOrder.grandTotal, reason: 'Customer requested refund' });
+                        }}
+                        className="py-2 px-3.5 rounded-full bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-xs font-semibold transition cursor-pointer"
+                      >
+                        Issue refund
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <p className="text-[10px] text-neutral-400 font-light">
-                  Refund is available once a payment is verified.
+                  Payment Receipt ({selectedOrder.transactionId || 'N/A'}) is separate from GST Tax Invoice.
                 </p>
               </div>
 
-              {/* ── SHIPMENT Section (Matching Screenshot 3) ── */}
+              {/* ── SHIPMENT Section ── */}
               <div className="border border-neutral-200/90 rounded-3xl p-5 bg-white space-y-3 shadow-xs">
                 <span className="font-mono text-[11px] uppercase tracking-wider text-neutral-400 font-bold block">
-                  SHIPMENT
+                  SHIPMENT &amp; PICKUP STATUS
                 </span>
                 <div className="space-y-1.5 text-xs">
                   <div className="flex justify-between text-neutral-600">
@@ -3628,7 +3744,7 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                   <div className="flex justify-between text-neutral-600">
                     <span>AWB</span>
                     <span>
-                      {selectedOrder.trackingNumber ? (
+                      {selectedOrder.trackingNumber && selectedOrder.trackingNumber !== 'UNASSIGNED' ? (
                         <strong className="text-emerald-800 font-mono">{selectedOrder.trackingNumber}</strong>
                       ) : (
                         <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-mono font-bold">
@@ -3638,10 +3754,34 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                     </span>
                   </div>
                   <div className="flex justify-between text-neutral-600">
+                    <span>AWB Label</span>
+                    <span className="font-medium text-neutral-900">
+                      {selectedOrder.shiprocketLabelUrl ? 'Shiprocket PDF Ready' : selectedOrder.trackingNumber && selectedOrder.trackingNumber !== 'UNASSIGNED' ? 'Thermal Ready' : 'Not generated'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-neutral-600">
+                    <span>Pickup Status</span>
+                    <span className="font-medium text-neutral-900">
+                      {['Shipped', 'Out for Delivery', 'Delivered'].includes(selectedOrder.status)
+                        ? 'Picked Up / Dispatched'
+                        : (selectedOrder.history || []).some((h: any) => String(h.note || '').toLowerCase().includes('pickup'))
+                          ? 'Pickup Scheduled'
+                          : 'Not Scheduled'}
+                    </span>
+                  </div>
+                  {selectedOrder.deliveryProofUrl && (
+                    <div className="flex justify-between text-neutral-600">
+                      <span>Delivery Proof (POD)</span>
+                      <a href={selectedOrder.deliveryProofUrl} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline font-semibold">
+                        View POD →
+                      </a>
+                    </div>
+                  )}
+                  <div className="flex justify-between text-neutral-600">
                     <span>Shiprocket order · shipment</span>
                     <span className="font-mono text-neutral-800">
                       {selectedOrder.shiprocketOrderId || selectedOrder.shipmentId 
-                        ? `#${selectedOrder.shiprocketOrderId || '1652493707'} · #${selectedOrder.shipmentId || '1640219096'}`
+                        ? `#${selectedOrder.shiprocketOrderId || '—'} · #${selectedOrder.shipmentId || '—'}`
                         : 'Pending creation'}
                     </span>
                   </div>
@@ -3658,7 +3798,7 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                     onClick={() => handleSyncShiprocket(selectedOrder.id)}
                     className="py-2 px-4 rounded-full bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-bold transition cursor-pointer shadow-xs"
                   >
-                    Retry AWB assignment
+                    {selectedOrder.trackingNumber && selectedOrder.trackingNumber !== 'UNASSIGNED' ? 'Sync / Retry AWB' : 'Create Shiprocket Shipment'}
                   </button>
                   <button
                     onClick={() => handleGeneratePDFLabel(selectedOrder)}
@@ -3675,18 +3815,70 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                 </div>
               </div>
 
+              {/* ── Customer WhatsApp & Email Notification History ── */}
+              <div className="border border-neutral-200/90 rounded-3xl p-5 bg-white space-y-3 shadow-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[11px] uppercase tracking-wider text-neutral-400 font-bold">
+                    WHATSAPP &amp; NOTIFICATION HISTORY
+                  </span>
+                  <span className="text-[10px] text-neutral-400 font-mono">1 per transition</span>
+                </div>
+                {(() => {
+                  const notifLogs = (selectedOrder.history || []).filter((h: any) => h.type === 'NotificationLog');
+                  if (notifLogs.length === 0) {
+                    return <p className="text-xs text-neutral-400">No customer notifications logged yet.</p>;
+                  }
+                  return (
+                    <div className="space-y-2">
+                      {notifLogs.map((log: any, idx: number) => (
+                        <div key={log.id || idx} className="p-2.5 rounded-xl bg-neutral-50 border border-neutral-200/80 text-xs space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono font-bold text-neutral-900">{log.triggerKey}</span>
+                            <div className="flex items-center gap-2">
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                log.status === 'SENT' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                              }`}>
+                                {log.status}
+                              </span>
+                              {log.status === 'FAILED' && log.id && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRetryNotification(selectedOrder.id, log.id)}
+                                  className="px-2 py-0.5 rounded bg-neutral-900 text-white text-[10px] font-semibold hover:bg-black cursor-pointer"
+                                >
+                                  Retry
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                          <p className="text-[11px] text-neutral-600">{log.providerResponse || log.note}</p>
+                          <p className="text-[10px] text-neutral-400 font-mono">
+                            {log.channel} · {new Date(log.timestamp).toLocaleString('en-IN')} {log.retryCount ? `· Retries: ${log.retryCount}` : ''}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
+              </div>
+
               {/* Real Audit Timeline */}
               <div className="space-y-2">
                 <span className="text-[11px] text-neutral-400 uppercase font-semibold tracking-wider block">
-                  Order Timeline & History Log
+                  Order Timeline &amp; History Log
                 </span>
                 <div className="space-y-2 border-l-2 border-neutral-200 pl-3">
-                  {(selectedOrder.history || []).map((h: any, i: number) => (
+                  {(selectedOrder.history || []).filter((h: any) => h.type !== 'NotificationLog').map((h: any, i: number) => (
                     <div key={i} className="space-y-0.5">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-semibold text-neutral-900">{h.status}</span>
+                        {h.actor && (
+                          <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-mono">
+                            {h.actor}
+                          </span>
+                        )}
                         <span className="text-[10px] text-neutral-400 font-mono">
-                          {new Date(h.timestamp).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                          {new Date(h.timestamp).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
                         </span>
                       </div>
                       <p className="text-neutral-600 text-[11px]">{h.note}</p>
@@ -3857,13 +4049,28 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
 
               {/* Summary */}
               <div className="flex justify-end text-xs">
-                <div className="w-64 space-y-1.5 border-t-2 border-neutral-900 pt-2 font-bold text-sm">
-                  <div className="flex justify-between">
-                    <span>GRAND TOTAL PAID:</span>
-                    <span className="font-mono">₹{isPrintTaxInvoiceOpen.grandTotal}</span>
-                  </div>
-                  <p className="text-[10px] text-neutral-500 font-normal">Inclusive of 18% GST (CGST + SGST)</p>
-                </div>
+                {(() => {
+                  const totalVal = Number(isPrintTaxInvoiceOpen.grandTotal || 0);
+                  const taxable = +(totalVal / 1.18).toFixed(2);
+                  const gst = +(totalVal - taxable).toFixed(2);
+                  return (
+                    <div className="w-72 space-y-1.5 border-t-2 border-neutral-900 pt-2">
+                      <div className="flex justify-between text-neutral-600">
+                        <span>Taxable Value:</span>
+                        <span className="font-mono">₹{taxable.toFixed(2)}</span>
+                      </div>
+                      <div className="flex justify-between text-neutral-600">
+                        <span>18% GST (CGST 9% + SGST 9%):</span>
+                        <span className="font-mono">₹{gst.toFixed(2)}</span>
+                      </div>
+                      <div className="flex justify-between font-bold text-sm border-t border-neutral-200 pt-1">
+                        <span>GRAND TOTAL PAID:</span>
+                        <span className="font-mono">₹{totalVal}</span>
+                      </div>
+                      <p className="text-[10px] text-neutral-500 font-normal">Inclusive of 18% GST (validate shipping GST with CA)</p>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           </div>

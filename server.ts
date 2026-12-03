@@ -426,6 +426,155 @@ async function sendWhatsAppNotification(order: any, event: string) {
   return await postNotificationWebhook(whatsappUrl, whatsappPayload);
 }
 
+type NotificationTriggerKey =
+  | "ORDER_CONFIRMED"
+  | "PACKED"
+  | "SHIPPED"
+  | "OUT_FOR_DELIVERY"
+  | "DELIVERED";
+
+function mapStatusToNotificationTrigger(status: string): NotificationTriggerKey | null {
+  switch (status) {
+    case "Paid":
+    case "Payment Verified":
+      return "ORDER_CONFIRMED";
+    case "Packed":
+      return "PACKED";
+    case "Shipped":
+      return "SHIPPED";
+    case "Out for Delivery":
+    case "Out For Delivery":
+      return "OUT_FOR_DELIVERY";
+    case "Delivered":
+      return "DELIVERED";
+    default:
+      return null;
+  }
+}
+
+function buildNotificationMessage(order: any, triggerKey: NotificationTriggerKey): { subject: string; text: string } {
+  const customerName = order.shippingDetails?.fullName || "Valued Customer";
+  const tracking = order.trackingNumber && order.trackingNumber !== "UNASSIGNED" ? order.trackingNumber : "Assigned shortly";
+  const courier = order.courierName || "Express Courier";
+  const orderId = order.id;
+  const total = `₹${order.grandTotal}`;
+
+  switch (triggerKey) {
+    case "ORDER_CONFIRMED":
+      return {
+        subject: `Order Confirmed #${orderId} — KRIA Studio`,
+        text: `Hi ${customerName}, your payment of ${total} for KRIA Studio order ${orderId} is confirmed! Our artisans are crafting your custom acrylic magnets.`
+      };
+    case "PACKED":
+      return {
+        subject: `Order Packed #${orderId} — KRIA Studio`,
+        text: `Hi ${customerName}, your KRIA Studio order ${orderId} has passed QC and is packed in a protective mailer, ready for courier pickup.`
+      };
+    case "SHIPPED":
+      return {
+        subject: `Order Shipped #${orderId} — KRIA Studio`,
+        text: `Hi ${customerName}, your order ${orderId} has been picked up by ${courier}! Track with AWB ${tracking}. Est. delivery: ${order.deliveryEstimate || "2-4 days"}.`
+      };
+    case "OUT_FOR_DELIVERY":
+      return {
+        subject: `Out for Delivery #${orderId} — KRIA Studio`,
+        text: `Hi ${customerName}, your KRIA Studio order ${orderId} (AWB ${tracking}) is out for delivery today via ${courier}!`
+      };
+    case "DELIVERED":
+      return {
+        subject: `Delivered #${orderId} — KRIA Studio`,
+        text: `Hi ${customerName}, your KRIA Studio order ${orderId} has been delivered! We hope you love your custom keepsakes.`
+      };
+  }
+}
+
+async function sendResendBackupEmail(order: any, subject: string, text: string): Promise<{ ok: boolean; response: string }> {
+  const resendApiKey = (process.env.RESEND_API_KEY || "").trim();
+  const toEmail = (order.shippingDetails?.email || "").trim();
+  if (!resendApiKey) return { ok: false, response: "RESEND_API_KEY not configured" };
+  if (!toEmail || toEmail.endsWith("@orders.kriastudio.in")) return { ok: false, response: "No customer email provided" };
+
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${resendApiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: "KRIA TECH <orders@kriatech.in>",
+        to: [toEmail],
+        subject,
+        html: `<div style="font-family:sans-serif;padding:20px;color:#111;"><h2>${subject}</h2><p>${text}</p><p style="color:#666;font-size:12px;">Track anytime at https://magnetic-frames-ecommerce.onrender.com</p></div>`
+      })
+    });
+    const bodyText = await res.text();
+    return { ok: res.ok, response: res.ok ? `Resend 200: ${bodyText.slice(0, 120)}` : `Resend ${res.status}: ${bodyText.slice(0, 120)}` };
+  } catch (err: any) {
+    return { ok: false, response: err?.message || "Resend network error" };
+  }
+}
+
+async function dispatchOrderNotification(
+  order: any,
+  triggerKey: NotificationTriggerKey,
+  actor = "System",
+  options: { forceRetryLogId?: string } = {}
+) {
+  order.history = Array.isArray(order.history) ? order.history : [];
+
+  // Idempotency rule: 1 notification per status transition (no duplicates on repeated webhooks)
+  if (!options.forceRetryLogId) {
+    const alreadySent = order.history.find(
+      (h: any) => h.type === "NotificationLog" && h.triggerKey === triggerKey && h.status === "SENT"
+    );
+    if (alreadySent) {
+      return { sent: false, skipped: true, reason: `Notification already sent for ${triggerKey}`, log: alreadySent };
+    }
+  }
+
+  const { subject, text } = buildNotificationMessage(order, triggerKey);
+  const whatsappSent = await sendWhatsAppNotification(order, triggerKey);
+  const emailResult = await sendResendBackupEmail(order, subject, text);
+
+  const channelsAttempted: string[] = [];
+  if (whatsappSent) channelsAttempted.push("WhatsApp");
+  if (emailResult.ok) channelsAttempted.push("Email");
+
+  const anySent = channelsAttempted.length > 0;
+  const deliveryResponse = [
+    `WhatsApp: ${whatsappSent ? "SENT" : "NOT_CONFIGURED_OR_FAILED"}`,
+    `Email: ${emailResult.ok ? emailResult.response : emailResult.response}`
+  ].join(" | ");
+
+  if (options.forceRetryLogId) {
+    const existingLog = order.history.find((h: any) => h.type === "NotificationLog" && h.id === options.forceRetryLogId);
+    if (existingLog) {
+      existingLog.status = anySent ? "SENT" : "FAILED";
+      existingLog.channel = channelsAttempted.join(", ") || "WhatsApp/Email";
+      existingLog.providerResponse = deliveryResponse;
+      existingLog.retryCount = (existingLog.retryCount || 0) + 1;
+      existingLog.timestamp = new Date().toISOString();
+      existingLog.actor = actor;
+      return { sent: anySent, skipped: false, log: existingLog };
+    }
+  }
+
+  const logEntry = {
+    id: `notif_${crypto.randomUUID().slice(0, 8)}`,
+    type: "NotificationLog",
+    status: anySent ? "SENT" : "FAILED",
+    triggerKey,
+    channel: channelsAttempted.join(", ") || "WhatsApp (Primary) / Email (Backup)",
+    providerResponse: deliveryResponse,
+    message: text,
+    note: `${triggerKey} notification [${anySent ? "SENT" : "FAILED"}]: ${deliveryResponse}`,
+    retryCount: 0,
+    actor,
+    timestamp: new Date().toISOString()
+  };
+
+  order.history.push(logEntry);
+  return { sent: anySent, skipped: false, log: logEntry };
+}
+
 async function notifyCustomer(order: any, event: string) {
   const customerName = order.shippingDetails?.fullName || "Valued Customer";
   const tracking = order.trackingNumber || "Assigned upon dispatch";
@@ -1255,7 +1404,13 @@ async function createPaidOrderFromSession(session: any, paymentId: string, isMoc
     return saveResult.order;
   }
 
-  // Send transactional email notification (Shipment creation is intentionally manual via CMS Orders page)
+  // Trigger 1st official notification: ORDER_CONFIRMED (idempotent) + admin email
+  try {
+    await dispatchOrderNotification(order, "ORDER_CONFIRMED", isMock ? "Mock Checkout" : "Razorpay Verified");
+    await DB.updateOrder(order);
+  } catch (notifErr) {
+    console.error("Order confirmed notification error:", notifErr);
+  }
   sendTransactionalEmailNotifications(order, 'SUCCESS').catch((err) => console.error("Email notification background error:", err));
 
   return order;
@@ -2102,9 +2257,9 @@ app.post(["/api/webhooks/shiprocket", "/api/webhooks/courier-tracking", "/api/we
 
     if (order) {
       const statusMap: { [key: string]: string } = {
-        "PICKED UP": "Processing",
+        "PICKED UP": "Shipped",
         "IN TRANSIT": "Shipped",
-        "OUT FOR DELIVERY": "Out For Delivery",
+        "OUT FOR DELIVERY": "Out for Delivery",
         "DELIVERED": "Delivered",
         "RTO IN TRANSIT": "RTO Returned",
         "RTO DELIVERED": "RTO Returned"
@@ -2115,17 +2270,28 @@ app.post(["/api/webhooks/shiprocket", "/api/webhooks/courier-tracking", "/api/we
       order.status = newStatus;
       if (courier_name && courier_name !== "enter courier_name") order.courierName = courier_name;
 
+      // Capture Delivery Proof (POD) if provided by Shiprocket
+      if (req.body?.pod || req.body?.delivery_proof) {
+        (order as any).deliveryProofUrl = req.body.pod || req.body.delivery_proof;
+      }
+
       const latestScan = Array.isArray(scans) && scans.length > 0 ? scans[0] : null;
       const scanNote = latestScan ? ` Location: ${latestScan.location} (${latestScan.activity})` : "";
 
+      order.history = Array.isArray(order.history) ? order.history : [];
       order.history.push({
         status: newStatus,
+        actor: "Shiprocket Webhook",
         timestamp: new Date().toISOString(),
         note: `Shiprocket scan update: "${statusText}".${scanNote}`
       });
 
+      const triggerKey = mapStatusToNotificationTrigger(newStatus);
+      if (triggerKey && ["SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED"].includes(triggerKey)) {
+        await dispatchOrderNotification(order, triggerKey, "Shiprocket Webhook");
+      }
+
       await DB.updateOrder(order);
-      await notifyCustomer(order, `Courier Tracking Update: ${statusText}`);
     }
 
     return res.status(200).json({ success: true, received: true });
@@ -2541,20 +2707,47 @@ app.post("/api/admin/orders/:id/status", requireAdmin, async (req, res) => {
 
     order.status = nextStatus;
     order.history = order.history || [];
+    const actor = req.body.actor || "Admin";
     order.history.push({
       status: nextStatus,
+      actor,
       timestamp: new Date().toISOString(),
-      note: req.body.note || `Status transitioned from ${currentStatus} to ${nextStatus} by administrator.`
+      note: req.body.note || `Status transitioned from ${currentStatus} to ${nextStatus} by ${actor}.`
     });
-    const notification = await notifyCustomer(order, `Status updated to ${nextStatus}`);
-    order.history.push({ status: "Notification", timestamp: new Date().toISOString(), note: notification.message });
+
+    const triggerKey = mapStatusToNotificationTrigger(nextStatus);
+    let notifResult: any = null;
+    if (triggerKey) {
+      notifResult = await dispatchOrderNotification(order, triggerKey, actor);
+    }
 
     // Use updateOrder (not saveOrder) — saveOrder returns early for existing transaction IDs
     await DB.updateOrder(order);
-    res.json({ success: true, order, notificationLog: notification.message });
+    res.json({ success: true, order, notificationLog: notifResult?.log?.note || "No customer notification triggered for internal stage." });
   } catch (err: any) {
     console.error("Order status update error:", err);
     res.status(500).json({ error: err.message || "Failed to update order status." });
+  }
+});
+
+// Retry failed notification log entry on an order
+app.post("/api/admin/orders/:id/notifications/:logId/retry", requireAdmin, async (req, res) => {
+  try {
+    const order = await DB.getOrderById(req.params.id);
+    if (!order) return res.status(404).json({ error: "Order record not found." });
+
+    const targetLog = (order.history || []).find((h: any) => h.type === "NotificationLog" && h.id === req.params.logId);
+    if (!targetLog || !targetLog.triggerKey) {
+      return res.status(404).json({ error: "Notification log entry not found." });
+    }
+
+    const result = await dispatchOrderNotification(order, targetLog.triggerKey, "Admin Retry", {
+      forceRetryLogId: targetLog.id
+    });
+    await DB.updateOrder(order);
+    return res.json({ success: true, sent: result.sent, log: result.log, order });
+  } catch (err: any) {
+    return res.status(500).json({ error: err.message || "Failed to retry notification." });
   }
 });
 app.post("/api/admin/orders/:id/sync-shiprocket", requireAdmin, async (req, res) => {
