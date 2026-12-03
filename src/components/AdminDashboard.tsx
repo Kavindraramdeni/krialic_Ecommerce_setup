@@ -348,6 +348,9 @@ function ShapedPhotoCanvasPrint({
 
 function getSafePhotoUrl(url: string | null | undefined): string {
   if (!url || typeof url !== 'string') return '/images/Landingprofile.png';
+  if (url.includes('/stored-assets/')) {
+    return url.replace(/^https?:\/\/[^/]+/, '');
+  }
   if (url.includes('localhost:') || url.includes('127.0.0.1:')) {
     return '/images/Landingprofile.png';
   }
@@ -449,11 +452,11 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
     { label: 'Enterprise & Agency', minUnits: 100, discountPercent: 40 },
   ]);
   const [businessSettings, setBusinessSettings] = useState<any>({
-    company_name: '',
-    support_phone: '',
-    support_email: '',
-    registered_address: '',
-    gstin: '',
+    company_name: 'KRIA Studio Luxury Prints',
+    support_phone: '+91 9392576792',
+    support_email: 'kriatechgroup@gmail.com',
+    registered_address: 'Jubilee Tech Zone, Phase II, Kukatpally, Hyderabad, Telangana 500085',
+    gstin: '36AAAFK7892P1Z0',
     shipping_free_threshold: 699,
     flat_shipping_rate: 60,
     meta_launch_offer_enabled: true,
@@ -464,15 +467,15 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
   const [settingsSuccessMessage, setSettingsSuccessMessage] = useState<string | null>(null);
   const [warehouseForm, setWarehouseForm] = useState<any>({
     id: 'wh_primary',
-    name: '',
-    address1: '',
-    address2: '',
-    city: '',
-    state: '',
-    pincode: '',
-    phone: '',
-    email: '',
-    gstin: ''
+    name: 'KRIA Central Fulfillment Hub',
+    address1: 'Jubilee Tech Zone, Phase II',
+    address2: 'Kukatpally Industrial Area',
+    city: 'Hyderabad',
+    state: 'Telangana',
+    pincode: '500085',
+    phone: '+91 9392576792',
+    email: 'kriatechgroup@gmail.com',
+    gstin: '36AAAFK7892P1Z0'
   });
 
   // ── Data Fetching & Realtime Polling ───────────────────────────────────────
@@ -2535,11 +2538,12 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
 
                               <td className="py-3 px-3">
                                 <div className="relative w-10 h-10 rounded-lg overflow-hidden border border-neutral-200 bg-neutral-100 shrink-0">
-                                  {firstItem.previewUrl ? (
+                                  {(firstItem.previewUrl || firstItem.originalUrl) ? (
                                     <img 
-                                      src={firstItem.previewUrl} 
+                                      src={getSafePhotoUrl(firstItem.previewUrl || firstItem.originalUrl)} 
                                       alt="Item preview" 
                                       className="w-full h-full object-cover" 
+                                      onError={(e) => { e.currentTarget.src = '/images/Landingprofile.png'; }}
                                     />
                                   ) : (
                                     <div className="w-full h-full flex items-center justify-center text-neutral-300">
@@ -3676,7 +3680,7 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                   })()}
                 </div>
 
-                {/* Documents Hub: Tax Invoice, Packing Slip, Shipping Label together */}
+                {/* Documents Hub: Tax Invoice & AWB Label */}
                 <div className="pt-2 border-t border-neutral-100 space-y-2">
                   <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-400 font-bold block">
                     Order Documents
@@ -3689,28 +3693,11 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                       Tax Invoice
                     </button>
                     <button
-                      onClick={() => handlePrintPackingSlip(selectedOrder)}
-                      className="py-2 px-3.5 rounded-full border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-900 text-xs font-semibold tracking-wide transition cursor-pointer shadow-2xs"
-                    >
-                      Packing Slip
-                    </button>
-                    <button
                       onClick={() => handleGeneratePDFLabel(selectedOrder)}
                       className="py-2 px-3.5 rounded-full border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-900 text-xs font-semibold tracking-wide transition cursor-pointer shadow-2xs"
                     >
                       AWB Label
                     </button>
-                    {selectedOrder.status !== 'Refunded' && (
-                      <button
-                        onClick={() => {
-                          setIsRefundModalOpen({ order: selectedOrder });
-                          setRefundForm({ amount: selectedOrder.grandTotal, reason: 'Customer requested refund' });
-                        }}
-                        className="py-2 px-3.5 rounded-full bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-xs font-semibold transition cursor-pointer"
-                      >
-                        Issue refund
-                      </button>
-                    )}
                   </div>
                 </div>
                 <p className="text-[10px] text-neutral-400 font-light">
@@ -3952,7 +3939,7 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                   <div className="text-[11px] text-neutral-600 mt-2 space-y-0.5">
                     <p><strong>{businessSettings.company_name || 'KRIA STUDIO'}</strong></p>
                     <p>{warehouseForm.address1 || 'Operating Facility'}, {warehouseForm.city || 'Hyderabad'} - {warehouseForm.pincode}</p>
-                    <p>GSTIN: <span className="font-mono">{businessSettings.gstin || warehouseForm.gstin || 'Not Configured'}</span></p>
+                    <p>GSTIN: <span className="font-mono">{businessSettings.gstin || warehouseForm.gstin || '36AAAFK7892P1Z0'}</span></p>
                   </div>
                 </div>
                 <div className="text-right space-y-1 text-[11px] bg-neutral-50 p-3 border border-neutral-200 rounded-xl">

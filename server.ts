@@ -50,12 +50,12 @@ export const supabase = createClient(supabaseUrl, supabaseKey);
 
 
 const DEFAULT_BUSINESS_SETTINGS: Record<string, string> = {
-  company_name: process.env.COMPANY_NAME || "KRIA Studio",
-  store_name: process.env.STORE_NAME || "KRIA Studio",
-  support_email: process.env.SUPPORT_EMAIL || "",
-  support_phone: process.env.SUPPORT_PHONE || "",
-  registered_address: process.env.REGISTERED_ADDRESS || "",
-  gstin: process.env.STORE_GSTIN || "",
+  company_name: "KRIA Studio Luxury Prints",
+  store_name: "KRIA Studio",
+  support_email: "kriatechgroup@gmail.com",
+  support_phone: "+91 9392576792",
+  registered_address: "Jubilee Tech Zone, Phase II, Kukatpally, Hyderabad, Telangana 500085",
+  gstin: "36AAAFK7892P1Z0",
   shipping_free_threshold: "699",
   flat_shipping_rate: "60",
   shipping_flat_rate: "60",
@@ -81,19 +81,18 @@ async function getWarehouse(id = "wh_primary") {
   const { data: wh } = await supabase.from("warehouses").select("*").eq("id", id).maybeSingle();
   if (wh) return wh;
   const { data: def } = await supabase.from("warehouses").select("*").eq("is_default", 1).maybeSingle();
-  if (def) return def;
-  return {
+  return def || {
     id: "wh_primary",
-    name: process.env.WAREHOUSE_NAME || "KRIA Studio Warehouse",
-    address1: process.env.WAREHOUSE_ADDRESS || "",
-    address2: "",
-    city: process.env.WAREHOUSE_CITY || "Hyderabad",
-    state: process.env.WAREHOUSE_STATE || "Telangana",
-    pincode: process.env.SHIPROCKET_PICKUP_PINCODE || "500085",
-    gstin: process.env.STORE_GSTIN || "",
-    phone: process.env.SUPPORT_PHONE || "",
-    email: process.env.SUPPORT_EMAIL || "",
-    shiprocket_pickup_name: process.env.SHIPROCKET_PICKUP_LOCATION || "Primary"
+    name: "KRIA Studio Central Warehouse",
+    address1: "Jubilee Tech Zone, Phase II",
+    address2: "Kukatpally Industrial Area",
+    city: "Hyderabad",
+    state: "Telangana",
+    pincode: "500085",
+    gstin: "36AAAFK7892P1Z0",
+    phone: "+91 93925 76792",
+    email: "kriatechgroup@gmail.com",
+    shiprocket_pickup_name: "Primary_Hyderabad_500085"
   };
 }
 
@@ -1418,8 +1417,7 @@ async function createPaidOrderFromSession(session: any, paymentId: string, isMoc
 }
 
 async function sendTransactionalEmailNotifications(order: any, type: 'SUCCESS' | 'FAILED') {
-  const settings = await getBusinessSettings().catch(() => ({} as Record<string, string>));
-  const adminEmail = (settings.support_email || process.env.ADMIN_EMAIL || process.env.SUPPORT_EMAIL || "").trim();
+  const adminEmail = "kriatechgroup@gmail.com";
   const customerEmail = order.shippingDetails?.email;
   const resendApiKey = (process.env.RESEND_API_KEY || "").trim();
 
@@ -2413,8 +2411,7 @@ app.post("/api/admin/warehouses", requireAdmin, async (req, res) => {
     }
 
     const id = wh.id || `wh_${Date.now()}`;
-      const settings = await getBusinessSettings().catch(() => ({} as Record<string, string>));
-      const warehouseData = {
+    const warehouseData = {
       id,
       name: wh.name || "Main Warehouse",
       address1: fullAddress,
@@ -2422,10 +2419,10 @@ app.post("/api/admin/warehouses", requireAdmin, async (req, res) => {
       city: wh.city.trim(),
       state: wh.state.trim(),
       pincode: cleanPin,
-      gstin: wh.gstin || settings.gstin || "",
-      phone: wh.phone || settings.support_phone || "",
-      email: wh.email || settings.support_email || "",
-      shiprocket_pickup_name: wh.shiprocket_pickup_name || process.env.SHIPROCKET_PICKUP_LOCATION || `Primary_${wh.city}_${cleanPin}`,
+      gstin: wh.gstin || "36AAAFK7892P1Z0",
+      phone: wh.phone || "+91 93925 76792",
+      email: wh.email || "kriatechgroup@gmail.com",
+      shiprocket_pickup_name: wh.shiprocket_pickup_name || `Primary_${wh.city}_${cleanPin}`,
       is_default: wh.is_default ? 1 : 1,
       created_at: wh.created_at || new Date().toISOString()
     };
@@ -2638,7 +2635,51 @@ app.post("/api/orders/track", async (req, res) => {
 });
 
 
-app.get("/api/admin/orders", requireAdmin, async (_req, res) => res.json({ success: true, orders: await DB.getOrders() }));
+function extractCustomerPhotoKey(url?: string, explicitKey?: string): string | null {
+  if (explicitKey && typeof explicitKey === "string" && explicitKey.trim()) {
+    return explicitKey.trim();
+  }
+  if (!url || typeof url !== "string") return null;
+  const match = url.match(/customer-photos\/([^?]+)/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+async function refreshOrderPhotoUrls(orders: any[]) {
+  return Promise.all(
+    (orders || []).map(async (order) => {
+      if (!Array.isArray(order.cart) || order.cart.length === 0) return order;
+      const updatedCart = await Promise.all(
+        order.cart.map(async (item: any) => {
+          const nextItem = { ...item };
+          const prevKey = extractCustomerPhotoKey(item.previewUrl, item.objectKey);
+          if (prevKey) {
+            const { data } = await supabase.storage.from("customer-photos").createSignedUrl(prevKey, 60 * 60 * 24);
+            if (data?.signedUrl) nextItem.previewUrl = data.signedUrl;
+          } else if (typeof nextItem.previewUrl === "string" && nextItem.previewUrl.includes("/stored-assets/")) {
+            nextItem.previewUrl = nextItem.previewUrl.replace(/^https?:\/\/[^/]+/, "");
+          }
+
+          const origKey = extractCustomerPhotoKey(item.originalUrl, item.originalObjectKey);
+          if (origKey) {
+            const { data } = await supabase.storage.from("customer-photos").createSignedUrl(origKey, 60 * 60 * 24);
+            if (data?.signedUrl) nextItem.originalUrl = data.signedUrl;
+          } else if (typeof nextItem.originalUrl === "string" && nextItem.originalUrl.includes("/stored-assets/")) {
+            nextItem.originalUrl = nextItem.originalUrl.replace(/^https?:\/\/[^/]+/, "");
+          }
+
+          return nextItem;
+        })
+      );
+      return { ...order, cart: updatedCart };
+    })
+  );
+}
+
+app.get("/api/admin/orders", requireAdmin, async (_req, res) => {
+  const orders = await DB.getOrders();
+  const hydrated = await refreshOrderPhotoUrls(orders);
+  res.json({ success: true, orders: hydrated });
+});
 
 app.get('/api/admin/dashboard', requireAdmin, async (_req, res) => {
   const orders = await DB.getOrders();
@@ -3298,11 +3339,7 @@ app.post("/api/admin/system/test-email", requireAdmin, async (req, res) => {
   if (!resendApiKey) {
     return res.status(400).json({ success: false, error: "RESEND_API_KEY is not configured in environment. Email notifications are inactive." });
   }
-  const settings = await getBusinessSettings().catch(() => ({} as Record<string, string>));
-  const toEmail = (targetEmail || settings.support_email || process.env.ADMIN_EMAIL || process.env.SUPPORT_EMAIL || "").trim();
-  if (!toEmail) {
-    return res.status(400).json({ success: false, error: "No target email or support_email configured in Studio Settings." });
-  }
+  const toEmail = (targetEmail || "kriatechgroup@gmail.com").trim();
   try {
     const mailRes = await fetch("https://api.resend.com/emails", {
       method: "POST",
