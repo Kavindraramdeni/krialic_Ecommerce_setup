@@ -449,11 +449,11 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
     { label: 'Enterprise & Agency', minUnits: 100, discountPercent: 40 },
   ]);
   const [businessSettings, setBusinessSettings] = useState<any>({
-    company_name: 'KRIA Studio Luxury Prints',
-    support_phone: '+91 9392576792',
-    support_email: 'kriatechgroup@gmail.com',
-    registered_address: 'Jubilee Tech Zone, Phase II, Kukatpally, Hyderabad, Telangana 500085',
-    gstin: '36AAAFK7892P1Z0',
+    company_name: '',
+    support_phone: '',
+    support_email: '',
+    registered_address: '',
+    gstin: '',
     shipping_free_threshold: 699,
     flat_shipping_rate: 60,
     meta_launch_offer_enabled: true,
@@ -464,15 +464,15 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
   const [settingsSuccessMessage, setSettingsSuccessMessage] = useState<string | null>(null);
   const [warehouseForm, setWarehouseForm] = useState<any>({
     id: 'wh_primary',
-    name: 'KRIA Central Fulfillment Hub',
-    address1: 'Jubilee Tech Zone, Phase II',
-    address2: 'Kukatpally Industrial Area',
-    city: 'Hyderabad',
-    state: 'Telangana',
-    pincode: '500085',
-    phone: '+91 9392576792',
-    email: 'kriatechgroup@gmail.com',
-    gstin: '36AAAFK7892P1Z0'
+    name: '',
+    address1: '',
+    address2: '',
+    city: '',
+    state: '',
+    pincode: '',
+    phone: '',
+    email: '',
+    gstin: ''
   });
 
   // ── Data Fetching & Realtime Polling ───────────────────────────────────────
@@ -3952,7 +3952,7 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                   <div className="text-[11px] text-neutral-600 mt-2 space-y-0.5">
                     <p><strong>{businessSettings.company_name || 'KRIA STUDIO'}</strong></p>
                     <p>{warehouseForm.address1 || 'Operating Facility'}, {warehouseForm.city || 'Hyderabad'} - {warehouseForm.pincode}</p>
-                    <p>GSTIN: <span className="font-mono">{businessSettings.gstin || warehouseForm.gstin || '36AAAFK7892P1Z0'}</span></p>
+                    <p>GSTIN: <span className="font-mono">{businessSettings.gstin || warehouseForm.gstin || 'Not Configured'}</span></p>
                   </div>
                 </div>
                 <div className="text-right space-y-1 text-[11px] bg-neutral-50 p-3 border border-neutral-200 rounded-xl">

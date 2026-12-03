@@ -50,12 +50,12 @@ export const supabase = createClient(supabaseUrl, supabaseKey);
 
 
 const DEFAULT_BUSINESS_SETTINGS: Record<string, string> = {
-  company_name: "KRIA Studio Luxury Prints",
-  store_name: "KRIA Studio",
-  support_email: "kriatechgroup@gmail.com",
-  support_phone: "+91 9392576792",
-  registered_address: "Jubilee Tech Zone, Phase II, Kukatpally, Hyderabad, Telangana 500085",
-  gstin: "36AAAFK7892P1Z0",
+  company_name: process.env.COMPANY_NAME || "KRIA Studio",
+  store_name: process.env.STORE_NAME || "KRIA Studio",
+  support_email: process.env.SUPPORT_EMAIL || "",
+  support_phone: process.env.SUPPORT_PHONE || "",
+  registered_address: process.env.REGISTERED_ADDRESS || "",
+  gstin: process.env.STORE_GSTIN || "",
   shipping_free_threshold: "699",
   flat_shipping_rate: "60",
   shipping_flat_rate: "60",
@@ -81,18 +81,19 @@ async function getWarehouse(id = "wh_primary") {
   const { data: wh } = await supabase.from("warehouses").select("*").eq("id", id).maybeSingle();
   if (wh) return wh;
   const { data: def } = await supabase.from("warehouses").select("*").eq("is_default", 1).maybeSingle();
-  return def || {
+  if (def) return def;
+  return {
     id: "wh_primary",
-    name: "KRIA Studio Central Warehouse",
-    address1: "Jubilee Tech Zone, Phase II",
-    address2: "Kukatpally Industrial Area",
-    city: "Hyderabad",
-    state: "Telangana",
-    pincode: "500085",
-    gstin: "36AAAFK7892P1Z0",
-    phone: "+91 93925 76792",
-    email: "kriatechgroup@gmail.com",
-    shiprocket_pickup_name: "Primary_Hyderabad_500085"
+    name: process.env.WAREHOUSE_NAME || "KRIA Studio Warehouse",
+    address1: process.env.WAREHOUSE_ADDRESS || "",
+    address2: "",
+    city: process.env.WAREHOUSE_CITY || "Hyderabad",
+    state: process.env.WAREHOUSE_STATE || "Telangana",
+    pincode: process.env.SHIPROCKET_PICKUP_PINCODE || "500085",
+    gstin: process.env.STORE_GSTIN || "",
+    phone: process.env.SUPPORT_PHONE || "",
+    email: process.env.SUPPORT_EMAIL || "",
+    shiprocket_pickup_name: process.env.SHIPROCKET_PICKUP_LOCATION || "Primary"
   };
 }
 
@@ -1417,7 +1418,8 @@ async function createPaidOrderFromSession(session: any, paymentId: string, isMoc
 }
 
 async function sendTransactionalEmailNotifications(order: any, type: 'SUCCESS' | 'FAILED') {
-  const adminEmail = "kriatechgroup@gmail.com";
+  const settings = await getBusinessSettings().catch(() => ({} as Record<string, string>));
+  const adminEmail = (settings.support_email || process.env.ADMIN_EMAIL || process.env.SUPPORT_EMAIL || "").trim();
   const customerEmail = order.shippingDetails?.email;
   const resendApiKey = (process.env.RESEND_API_KEY || "").trim();
 
@@ -2411,7 +2413,8 @@ app.post("/api/admin/warehouses", requireAdmin, async (req, res) => {
     }
 
     const id = wh.id || `wh_${Date.now()}`;
-    const warehouseData = {
+      const settings = await getBusinessSettings().catch(() => ({} as Record<string, string>));
+      const warehouseData = {
       id,
       name: wh.name || "Main Warehouse",
       address1: fullAddress,
@@ -2419,10 +2422,10 @@ app.post("/api/admin/warehouses", requireAdmin, async (req, res) => {
       city: wh.city.trim(),
       state: wh.state.trim(),
       pincode: cleanPin,
-      gstin: wh.gstin || "36AAAFK7892P1Z0",
-      phone: wh.phone || "+91 93925 76792",
-      email: wh.email || "kriatechgroup@gmail.com",
-      shiprocket_pickup_name: wh.shiprocket_pickup_name || `Primary_${wh.city}_${cleanPin}`,
+      gstin: wh.gstin || settings.gstin || "",
+      phone: wh.phone || settings.support_phone || "",
+      email: wh.email || settings.support_email || "",
+      shiprocket_pickup_name: wh.shiprocket_pickup_name || process.env.SHIPROCKET_PICKUP_LOCATION || `Primary_${wh.city}_${cleanPin}`,
       is_default: wh.is_default ? 1 : 1,
       created_at: wh.created_at || new Date().toISOString()
     };
@@ -3295,7 +3298,11 @@ app.post("/api/admin/system/test-email", requireAdmin, async (req, res) => {
   if (!resendApiKey) {
     return res.status(400).json({ success: false, error: "RESEND_API_KEY is not configured in environment. Email notifications are inactive." });
   }
-  const toEmail = (targetEmail || "kriatechgroup@gmail.com").trim();
+  const settings = await getBusinessSettings().catch(() => ({} as Record<string, string>));
+  const toEmail = (targetEmail || settings.support_email || process.env.ADMIN_EMAIL || process.env.SUPPORT_EMAIL || "").trim();
+  if (!toEmail) {
+    return res.status(400).json({ success: false, error: "No target email or support_email configured in Studio Settings." });
+  }
   try {
     const mailRes = await fetch("https://api.resend.com/emails", {
       method: "POST",
