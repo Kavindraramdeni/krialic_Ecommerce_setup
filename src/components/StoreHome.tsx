@@ -196,14 +196,25 @@ export default function StoreHome({
         </div>
       </section>
 
-      {/* ── 2. TRUST VALUE PROPOSITIONS ───────────────────────────────── */}
-      <section className="mx-auto max-w-6xl px-4 mt-6 grid grid-cols-3 gap-2.5 sm:gap-4">
+      {/* ── 2 & 3. PARALLAX STUDIO BAND: TRUST + PERSONALIZED FRAMES ───── */}
+      <div className="relative overflow-hidden py-8 sm:py-12">
+        <div
+          className="absolute inset-0 bg-cover bg-center opacity-25 pointer-events-none will-change-transform transition-transform duration-300 ease-out"
+          style={{
+            backgroundImage: `url('/images/soft_abstract_bg_1782458126047.jpg')`,
+            transform: `translate3d(0, ${Math.max(-40, Math.min(40, (scrollY - 500) * 0.07))}px, 0) scale(1.12)`
+          }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#FAF8F5] via-[#FAF8F5]/65 to-[#FAF8F5] pointer-events-none" />
+
+        {/* ── 2. TRUST VALUE PROPOSITIONS ───────────────────────────────── */}
+        <section className="relative z-10 mx-auto max-w-6xl px-4 grid grid-cols-3 gap-2.5 sm:gap-4">
         {[
           { icon: Sparkles, title: '3mm Cast Acrylic', subtitle: 'Diamond-cut clarity' },
           { icon: Truck, title: 'Express Delivery', subtitle: '2–4 days across India' },
           { icon: ShieldCheck, title: 'Neodymium Magnet', subtitle: 'Scratch-free firm grip' },
         ].map((item) => (
-          <div key={item.title} className="rounded-2xl border border-neutral-200/80 bg-white p-3 sm:p-4 text-center shadow-xs">
+          <div key={item.title} className="rounded-2xl border border-neutral-200/80 bg-white/95 backdrop-blur-xs p-3 sm:p-4 text-center shadow-xs">
             <item.icon className="h-4 w-4 sm:h-5 sm:w-5 mx-auto text-[#A38A6E] mb-1.5" />
             <p className="text-[11px] sm:text-xs font-semibold text-neutral-900">{item.title}</p>
             <p className="text-[9px] sm:text-[10px] text-neutral-500 hidden sm:block">{item.subtitle}</p>
@@ -212,7 +223,7 @@ export default function StoreHome({
       </section>
 
       {/* ── 3. SECTION 1: CUSTOMIZABLE FRAMES (4 PRODUCTS) ────────────── */}
-      <section id="shop-frames-section" className="mx-auto max-w-6xl px-4 mt-12 scroll-mt-20">
+      <section id="shop-frames-section" className="relative z-10 mx-auto max-w-6xl px-4 mt-10 scroll-mt-20">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-6 gap-2">
           <div>
             <div className="flex items-center gap-2">
@@ -311,11 +322,19 @@ export default function StoreHome({
           ))}
         </div>
       </section>
+      </div>
 
       {/* ── 4. SECTION 2: RETURN GIFTS (4 PRODUCTS · FIXED ART) ────────── */}
-      <section id="return-gifts-section" className="mx-auto max-w-6xl px-4 mt-16 scroll-mt-20">
-        <div className="bg-[#FAF6F0] rounded-[2.5rem] border border-[#E8DCCF]/80 p-6 sm:p-10 shadow-xs">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-3">
+      <section id="return-gifts-section" className="mx-auto max-w-6xl px-4 mt-10 scroll-mt-20">
+        <div className="relative overflow-hidden bg-[#FAF6F0] rounded-[2.5rem] border border-[#E8DCCF]/80 p-6 sm:p-10 shadow-xs">
+          <div
+            className="absolute inset-0 bg-cover bg-center opacity-20 pointer-events-none will-change-transform transition-transform duration-300 ease-out"
+            style={{
+              backgroundImage: `url('/images/clean_studio_bg_1782458110845.jpg')`,
+              transform: `translate3d(0, ${Math.max(-35, Math.min(35, (scrollY - 1200) * 0.06))}px, 0) scale(1.12)`
+            }}
+          />
+          <div className="relative z-10 flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-3">
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-[10px] tracking-[0.24em] uppercase text-[#9E1B32] font-bold">2. Ready-Made Keepsakes</span>
@@ -430,9 +449,20 @@ export default function StoreHome({
         </div>
       </section>
 
+      {/* ── 5. PARALLAX LIFESTYLE BAND: TESTIMONIAL & FAQS ─────────────── */}
+      <div className="relative overflow-hidden py-12 mt-10">
+        <div
+          className="absolute inset-0 bg-cover bg-center opacity-15 pointer-events-none will-change-transform transition-transform duration-300 ease-out"
+          style={{
+            backgroundImage: `url('/images/luxury_living_room_bg_1782458094193.jpg')`,
+            transform: `translate3d(0, ${Math.max(-35, Math.min(35, (scrollY - 1800) * 0.06))}px, 0) scale(1.12)`
+          }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#FAF8F5] via-[#FAF8F5]/75 to-[#FAF8F5] pointer-events-none" />
+
       {/* ── 3. TESTIMONIAL HIGHLIGHT ───────────────────────────────────── */}
-      <section className="mx-auto max-w-6xl px-4 mt-16">
-        <div className="rounded-3xl bg-white border border-neutral-200/80 p-6 sm:p-10 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-6">
+      <section className="relative z-10 mx-auto max-w-6xl px-4">
+        <div className="rounded-3xl bg-white/95 backdrop-blur-xs border border-neutral-200/80 p-6 sm:p-10 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-6">
           <div className="space-y-2 text-center sm:text-left">
             <div className="flex items-center justify-center sm:justify-start gap-1 text-[#C4A574]">
               {Array.from({ length: 5 }).map((_, i) => (
@@ -460,7 +490,7 @@ export default function StoreHome({
       </section>
 
       {/* ── 4. FAQS ───────────────────────────────────────────────────── */}
-      <section id="faqs-section" className="mx-auto max-w-6xl px-4 mt-8 space-y-2 scroll-mt-20">
+      <section id="faqs-section" className="relative z-10 mx-auto max-w-6xl px-4 mt-8 space-y-2 scroll-mt-20">
         <h3 className="font-serif text-xl sm:text-2xl font-light text-neutral-950 mb-3 text-center sm:text-left">
           Frequently asked questions
         </h3>
@@ -475,7 +505,7 @@ export default function StoreHome({
           },
           {
             q: 'What sizes are available for each frame shape?',
-            a: 'Heart: 2×2, 3×3, and 4×4 inch. Circle: 2×2, 3×3, and 4×4 inch. Polaroid: 2×3 and 3×4 inch. Statement Grande: 4×6 inch.'
+            a: 'Heart: 2×2, 3×3, and 4×4 inch. Circle: 2×2, 3×3, and 4×4 inch. Polaroid: 2×3 and 3×4 inch. Statement Grande: 2×2, 3×3, 4×4, 3.5×2.5, 3×4, and 4×6 inch.'
           },
           {
             q: 'How does shipping and delivery work across India?',
@@ -498,6 +528,7 @@ export default function StoreHome({
           </button>
         ))}
       </section>
+      </div>
 
       {/* Customize Dialog Box for Return Gift #1 */}
       {customizerGift && (
