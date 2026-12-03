@@ -34,6 +34,10 @@ export async function getOrders() {
     deliveryCharge: order.totals_json?.deliveryCharge,
     couponDiscount: order.totals_json?.couponDiscount || 0,
     giftWrapFee: order.totals_json?.giftWrapFee || 0,
+    isTest: Boolean(order.is_test || order.totals_json?.isTest || String(order.id).startsWith('TEST-')),
+    pickupScheduled: Boolean(order.totals_json?.pickupScheduled),
+    pickupToken: order.totals_json?.pickupToken || null,
+    deliveryProofUrl: order.totals_json?.deliveryProofUrl || null,
     history: order.history_json || [],
     createdAt: order.created_at
   }));
@@ -61,6 +65,10 @@ export async function getOrderByTransactionId(transactionId: string) {
     deliveryCharge: data.totals_json?.deliveryCharge,
     couponDiscount: data.totals_json?.couponDiscount || 0,
     giftWrapFee: data.totals_json?.giftWrapFee || 0,
+    isTest: Boolean(data.is_test || data.totals_json?.isTest || String(data.id).startsWith('TEST-')),
+    pickupScheduled: Boolean(data.totals_json?.pickupScheduled),
+    pickupToken: data.totals_json?.pickupToken || null,
+    deliveryProofUrl: data.totals_json?.deliveryProofUrl || null,
     history: data.history_json || [],
     createdAt: data.created_at
   };
@@ -88,6 +96,10 @@ export async function getOrderById(orderId: string) {
     deliveryCharge: data.totals_json?.deliveryCharge,
     couponDiscount: data.totals_json?.couponDiscount || 0,
     giftWrapFee: data.totals_json?.giftWrapFee || 0,
+    isTest: Boolean(data.is_test || data.totals_json?.isTest || String(data.id).startsWith('TEST-')),
+    pickupScheduled: Boolean(data.totals_json?.pickupScheduled),
+    pickupToken: data.totals_json?.pickupToken || null,
+    deliveryProofUrl: data.totals_json?.deliveryProofUrl || null,
     history: data.history_json || [],
     createdAt: data.created_at
   };

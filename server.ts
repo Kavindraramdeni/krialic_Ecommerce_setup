@@ -2256,6 +2256,10 @@ app.post(["/api/webhooks/shiprocket", "/api/webhooks/courier-tracking", "/api/we
     );
 
     if (order) {
+      if ((order as any).isTest || String(order.id).startsWith("TEST-")) {
+        return res.status(200).json({ success: true, received: true, ignoredTestOrder: true });
+      }
+
       const statusMap: { [key: string]: string } = {
         "PICKED UP": "Shipped",
         "IN TRANSIT": "Shipped",
@@ -2265,8 +2269,28 @@ app.post(["/api/webhooks/shiprocket", "/api/webhooks/courier-tracking", "/api/we
         "RTO DELIVERED": "RTO Returned"
       };
 
+      const stageRank: Record<string, number> = {
+        "Pending": 1,
+        "Payment Verified": 2,
+        "Production": 3,
+        "Packed": 4,
+        "Shipped": 5,
+        "Out for Delivery": 6,
+        "Delivered": 7,
+        "RTO Returned": 8
+      };
+
       const upperStatus = String(statusText).toUpperCase();
-      const newStatus = statusMap[upperStatus] || order.status;
+      const mappedStatus = statusMap[upperStatus] || order.status;
+      const currentRank = stageRank[order.status] || 0;
+      const nextRank = stageRank[mappedStatus] || 0;
+
+      // Never let a delayed tracking webhook move an order backwards from Shipped, Out for Delivery, or Delivered
+      if (currentRank >= 5 && nextRank > 0 && nextRank < currentRank) {
+        return res.status(200).json({ success: true, received: true, skippedRegression: true });
+      }
+
+      const newStatus = nextRank >= currentRank ? mappedStatus : order.status;
       order.status = newStatus;
       if (courier_name && courier_name !== "enter courier_name") order.courierName = courier_name;
 
@@ -2443,6 +2467,9 @@ app.post("/api/shiprocket/create-shipment", requireAdmin, async (req, res) => {
     const orders = await DB.getOrders();
     const order = orders.find((o: any) => o.id === orderId);
     if (!order) return res.status(404).json({ error: "Order not found." });
+    if ((order as any).isTest || String(order.id).startsWith("TEST-")) {
+      return res.status(400).json({ error: "Test order guard: real Shiprocket API calls are disabled for TEST-* orders." });
+    }
 
     const wh = await DB.getWarehouse();
     const shiprocketToken = await getShiprocketToken();
@@ -2543,6 +2570,9 @@ app.post("/api/shiprocket/schedule-pickup", requireAdmin, async (req, res) => {
     const orders = await DB.getOrders();
     const order = orders.find((o: any) => o.id === orderId);
     if (!order) return res.status(404).json({ error: "Order not found." });
+    if ((order as any).isTest || String(order.id).startsWith("TEST-")) {
+      return res.status(400).json({ error: "Test order guard: real Shiprocket API calls are disabled for TEST-* orders." });
+    }
     if (!order.shipmentId) return res.status(400).json({ error: "Cannot schedule pickup: Order has no Shiprocket shipment ID." });
 
     const wh = await DB.getWarehouse();
@@ -2722,6 +2752,9 @@ app.post("/api/admin/orders/:id/status", requireAdmin, async (req, res) => {
     const allOrders = await DB.getOrders();
     const order = allOrders.find((o: any) => o.id === req.params.id);
     if (!order) return res.status(404).json({ error: "Order record not found." });
+  if ((order as any).isTest || String(order.id).startsWith("TEST-")) {
+    return res.status(400).json({ error: "Test order guard: real Shiprocket API calls are disabled for TEST-* orders." });
+  }
 
     const VALID_STATUSES = [
       "Pending", "WhatsApp Order", "Payment Verified", "Processing",
@@ -2779,6 +2812,9 @@ app.post("/api/admin/orders/:id/notifications/:logId/retry", requireAdmin, async
   try {
     const order = await DB.getOrderById(req.params.id);
     if (!order) return res.status(404).json({ error: "Order record not found." });
+  if ((order as any).isTest || String(order.id).startsWith("TEST-")) {
+    return res.status(400).json({ error: "Test order guard: real Shiprocket API calls are disabled for TEST-* orders." });
+  }
 
     const targetLog = (order.history || []).find((h: any) => h.type === "NotificationLog" && h.id === req.params.logId);
     if (!targetLog || !targetLog.triggerKey) {
@@ -2798,6 +2834,9 @@ app.post("/api/admin/orders/:id/sync-shiprocket", requireAdmin, async (req, res)
   const allOrders = await DB.getOrders();
   const order = allOrders.find((o: any) => o.id === req.params.id);
   if (!order) return res.status(404).json({ error: "Order record not found." });
+  if ((order as any).isTest || String(order.id).startsWith("TEST-")) {
+    return res.status(400).json({ error: "Test order guard: real Shiprocket API calls are disabled for TEST-* orders." });
+  }
 
   // Disallow creating shipments for cancelled or refunded orders
   if (order.status === "Cancelled" || order.status === "Refunded") {
@@ -3143,6 +3182,9 @@ app.post("/api/admin/orders/:id/refund", requireAdmin, async (req, res) => {
     const allOrders = await DB.getOrders();
     const order = allOrders.find((o: any) => o.id === id);
     if (!order) return res.status(404).json({ error: "Order not found." });
+    if ((order as any).isTest || String(order.id).startsWith("TEST-")) {
+      return res.status(400).json({ error: "Test order guard: real payment/refund operations are disabled for TEST-* orders." });
+    }
 
     order.status = "Refunded";
     order.history = order.history || [];

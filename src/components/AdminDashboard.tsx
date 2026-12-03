@@ -1516,13 +1516,18 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
     });
   }, [orders]);
 
-  // ── 5 KPIs Computation ──────────────────────────────────────────────────────
+  // ── 5 KPIs Computation (Exclude Test Orders from Business Metrics) ───────────
+  const realOrders = useMemo(
+    () => orders.filter(o => !o.isTest && !String(o.id).startsWith('TEST-')),
+    [orders]
+  );
+
   const kpis = useMemo(() => {
-    const newOrders = orders.filter(o => ['Pending', 'Payment Verified', 'WhatsApp Order'].includes(o.status));
-    const inProduction = orders.filter(o => ['Processing', 'Production', 'Quality Check'].includes(o.status));
-    const readyToShip = orders.filter(o => o.status === 'Packed');
-    const shippedToday = orders.filter(o => ['Shipped', 'Out for Delivery', 'Delivered'].includes(o.status));
-    const todayOrders = orders.filter(o => new Date(o.createdAt).toDateString() === new Date().toDateString());
+    const newOrders = realOrders.filter(o => ['Pending', 'Payment Verified', 'WhatsApp Order'].includes(o.status));
+    const inProduction = realOrders.filter(o => ['Processing', 'Production', 'Quality Check'].includes(o.status));
+    const readyToShip = realOrders.filter(o => o.status === 'Packed');
+    const shippedToday = realOrders.filter(o => ['Shipped', 'Out for Delivery', 'Delivered'].includes(o.status));
+    const todayOrders = realOrders.filter(o => new Date(o.createdAt).toDateString() === new Date().toDateString());
     const todayRevenue = todayOrders.reduce((sum, o) => sum + (o.grandTotal || 0), 0);
 
     return {
@@ -1531,11 +1536,11 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
       inProductionCount: inProduction.length,
       readyToShipCount: readyToShip.length,
       shippedTodayCount: shippedToday.length,
-      exceptionsCount: exceptionOrders.length,
+      exceptionsCount: exceptionOrders.filter(o => !o.isTest && !String(o.id).startsWith('TEST-')).length,
       todayRevenue,
       todayOrdersCount: todayOrders.length
     };
-  }, [orders, exceptionOrders]);
+  }, [realOrders, exceptionOrders]);
 
   // ── Filtered Orders Workspace ───────────────────────────────────────────────
   const filteredOrders = useMemo(() => {
@@ -2683,20 +2688,69 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                               </td>
 
                               <td className="py-3 px-3">
-                                {order.trackingNumber ? (
-                                  <div>
-                                    <div className="font-mono font-bold text-neutral-900">
-                                      {order.trackingNumber}
+                                {(() => {
+                                  const hasAwb = Boolean(order.trackingNumber && order.trackingNumber !== 'UNASSIGNED' && order.trackingNumber !== 'PENDING');
+                                  const shipId = order.shipmentId || '';
+                                  const isTest = Boolean(order.isTest || String(order.id).startsWith('TEST-'));
+                                  const isPickup = hasAwb && Boolean(order.pickupScheduled);
+                                  let stateLabel = 'Not Created';
+                                  if (order.status === 'Cancelled') stateLabel = 'Cancelled';
+                                  else if (order.status === 'Refund Requested' || order.status === 'Refunded') stateLabel = 'Refund Pending';
+                                  else if (order.status === 'Exception') stateLabel = 'Exception';
+                                  else if (order.status === 'Delivered') stateLabel = 'Delivered';
+                                  else if (order.status === 'Out for Delivery') stateLabel = 'Out for Delivery';
+                                  else if (order.status === 'Shipped') stateLabel = 'Shipped';
+                                  else if (isPickup) stateLabel = 'Pickup Scheduled';
+                                  else if (hasAwb) stateLabel = 'AWB Assigned';
+                                  else if (shipId) stateLabel = 'Shipment Created';
+
+                                  if (hasAwb) {
+                                    return (
+                                      <div className="space-y-0.5">
+                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                          <span className="text-[10px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
+                                            {stateLabel}
+                                          </span>
+                                          {isTest && (
+                                            <span className="text-[9px] font-bold text-amber-900 bg-amber-100 border border-amber-300 px-1 py-0.5 rounded uppercase">
+                                              TEST ORDER
+                                            </span>
+                                          )}
+                                        </div>
+                                        <div className="font-mono font-bold text-neutral-900 text-[11px]">
+                                          {order.trackingNumber}
+                                        </div>
+                                        <div className="text-[10px] text-teal-700 font-medium">
+                                          {order.courierName || 'Shiprocket'}{shipId ? ` · Shipment ID: ${shipId}` : ''}
+                                        </div>
+                                      </div>
+                                    );
+                                  }
+
+                                  if (shipId) {
+                                    return (
+                                      <div className="space-y-0.5">
+                                        <span className="text-[10px] font-semibold text-blue-800 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded inline-block">
+                                          {stateLabel}
+                                        </span>
+                                        <div className="text-[10px] font-mono text-neutral-600">
+                                          Shipment ID: {shipId} · AWB Pending
+                                        </div>
+                                      </div>
+                                    );
+                                  }
+
+                                  return (
+                                    <div className="space-y-0.5">
+                                      <div className="text-[11px] font-semibold text-neutral-600">
+                                        {stateLabel}
+                                      </div>
+                                      <div className="text-[10px] text-neutral-400">
+                                        No shipment ID · No AWB · No courier
+                                      </div>
                                     </div>
-                                    <div className="text-[10px] text-teal-700 font-medium">
-                                      {order.courierName || 'Shiprocket'}
-                                    </div>
-                                  </div>
-                                ) : (
-                                  <span className="text-[11px] text-neutral-400 italic">
-                                    Shipment pending
-                                  </span>
-                                )}
+                                  );
+                                })()}
                               </td>
 
                               <td className="py-3 px-3 text-right">
@@ -3648,7 +3702,7 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
 
           {/* ════ VIEW 10: EXECUTIVE ANALYTICS ══════════════════════════════════ */}
           {activeNav === 'analytics' && (
-            <ExecutiveAnalyticsView orders={orders} />
+            <ExecutiveAnalyticsView orders={realOrders} />
           )}
 
           {/* ════ VIEW 11: FULL MASTER SETTINGS & WAREHOUSE ═════════════════════ */}
@@ -3848,38 +3902,134 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                     <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
                       <div className="h-full bg-emerald-600 rounded-full transition-all duration-300" style={{ width: `${progressPct}%` }} />
                     </div>
-                    {isPrePack && (
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          for (let i = 0; i < (selectedOrder.cart || []).length; i++) {
-                            await handleUpdateItemStatus(selectedOrder.id, i, 'packed');
-                          }
-                          await handleUpdateStatus(selectedOrder.id, 'Packed', 'Order confirmed packed by warehouse.');
-                        }}
-                        className="w-full py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-full transition cursor-pointer shadow-xs"
-                      >
-                        Mark as Packed
-                      </button>
-                    )}
-                    {isPacked && (
-                      <button
-                        type="button"
-                        onClick={() => handleSyncShiprocket(selectedOrder.id)}
-                        className="w-full py-2.5 bg-[#2C7BE5] hover:bg-[#1E68D0] text-white text-xs font-bold rounded-full transition cursor-pointer shadow-xs"
-                      >
-                        Create Shiprocket Shipment
-                      </button>
-                    )}
-                    {isShipped && (
-                      <button
-                        type="button"
-                        onClick={() => handleUpdateStatus(selectedOrder.id, 'Delivered', 'Delivered to customer.')}
-                        className="w-full py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-full transition cursor-pointer shadow-xs"
-                      >
-                        Mark as Delivered
-                      </button>
-                    )}
+                    {(() => {
+                      const st = selectedOrder.status;
+                      const hasAwb = Boolean(selectedOrder.trackingNumber && selectedOrder.trackingNumber !== 'UNASSIGNED' && selectedOrder.trackingNumber !== 'PENDING');
+                      const shipId = selectedOrder.shipmentId || '';
+                      const isPickup = hasAwb && Boolean(selectedOrder.pickupScheduled);
+
+                      if (st === 'Payment Verified' || st === 'Pending' || st === 'WhatsApp Order') {
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => { setIsDrawerOpen(false); setActiveNav('production'); setProductionStageTab('print'); }}
+                            className="w-full py-2.5 bg-[#2C7BE5] hover:bg-[#1E68D0] text-white text-xs font-bold rounded-full transition cursor-pointer shadow-xs"
+                          >
+                            Open Production Queue
+                          </button>
+                        );
+                      }
+                      if (st === 'Production' || st === 'Processing' || st === 'Quality Check') {
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => { setIsDrawerOpen(false); setActiveNav('production'); setProductionStageTab('print'); }}
+                            className="w-full py-2.5 bg-[#2C7BE5] hover:bg-[#1E68D0] text-white text-xs font-bold rounded-full transition cursor-pointer shadow-xs"
+                          >
+                            Continue Production
+                          </button>
+                        );
+                      }
+                      if (st === 'Packed' && !shipId && !hasAwb) {
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => handleSyncShiprocket(selectedOrder.id)}
+                            className="w-full py-2.5 bg-[#2C7BE5] hover:bg-[#1E68D0] text-white text-xs font-bold rounded-full transition cursor-pointer shadow-xs"
+                          >
+                            Create Shipment
+                          </button>
+                        );
+                      }
+                      if (st === 'Packed' && shipId && !hasAwb) {
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => handleSyncShiprocket(selectedOrder.id)}
+                            className="w-full py-2.5 bg-[#2C7BE5] hover:bg-[#1E68D0] text-white text-xs font-bold rounded-full transition cursor-pointer shadow-xs"
+                          >
+                            Assign Courier &amp; AWB
+                          </button>
+                        );
+                      }
+                      if (st === 'Packed' && hasAwb && !isPickup) {
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => selectedOrder.shiprocketLabelUrl ? handleGeneratePDFLabel(selectedOrder) : handleScheduleCourierPickup(selectedOrder.id)}
+                            className="w-full py-2.5 bg-[#2C7BE5] hover:bg-[#1E68D0] text-white text-xs font-bold rounded-full transition cursor-pointer shadow-xs"
+                          >
+                            {selectedOrder.shiprocketLabelUrl ? 'Download / Print AWB Label' : 'Schedule Pickup'}
+                          </button>
+                        );
+                      }
+                      if (st === 'Packed' && hasAwb && isPickup) {
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => { setIsDrawerOpen(false); setActiveNav('production'); setProductionStageTab('delivery'); }}
+                            className="w-full py-2.5 bg-blue-50 hover:bg-blue-100 text-[#1E68D0] border border-blue-200 text-xs font-bold rounded-full transition cursor-pointer"
+                          >
+                            View Pickup Details {selectedOrder.pickupToken ? `(${selectedOrder.pickupToken})` : ''}
+                          </button>
+                        );
+                      }
+                      if (st === 'Shipped' || st === 'Out for Delivery') {
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => { setIsDrawerOpen(false); setActiveNav('production'); setProductionStageTab('delivery'); }}
+                            className="w-full py-2.5 bg-[#2C7BE5] hover:bg-[#1E68D0] text-white text-xs font-bold rounded-full transition cursor-pointer shadow-xs"
+                          >
+                            Track Shipment ({selectedOrder.trackingNumber})
+                          </button>
+                        );
+                      }
+                      if (st === 'Delivered') {
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (selectedOrder.deliveryProofUrl) window.open(selectedOrder.deliveryProofUrl, '_blank');
+                              else alert(`Delivered via ${selectedOrder.courierName || 'Courier'} (AWB: ${selectedOrder.trackingNumber}).`);
+                            }}
+                            className="w-full py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-full transition cursor-pointer shadow-xs"
+                          >
+                            View Proof of Delivery
+                          </button>
+                        );
+                      }
+                      if (st === 'Exception') {
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => { setIsDrawerOpen(false); setActiveNav('exceptions'); }}
+                            className="w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-full transition cursor-pointer shadow-xs"
+                          >
+                            Resolve Issue (Shipment Disabled Until Fixed)
+                          </button>
+                        );
+                      }
+                      if (st === 'Cancelled') {
+                        return (
+                          <div className="w-full py-2.5 bg-neutral-100 text-neutral-600 text-center text-xs font-bold rounded-full border border-neutral-200">
+                            Cancelled — Shipment Actions Disabled
+                          </div>
+                        );
+                      }
+                      if (st === 'Refund Requested' || st === 'Refunded') {
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => { setIsDrawerOpen(false); setActiveNav('refunds'); }}
+                            className="w-full py-2.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-full transition cursor-pointer shadow-xs"
+                          >
+                            Manage Refund
+                          </button>
+                        );
+                      }
+                      return null;
+                    })()}
                   </div>
                 );
               })()}
