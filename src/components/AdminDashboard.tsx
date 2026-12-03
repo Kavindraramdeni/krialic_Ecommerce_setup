@@ -197,6 +197,8 @@ export function renderExactPrintArtwork(
       resolve(item.previewUrl || item.originalUrl || '');
       return;
     }
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
 
     const shapeId = item.shapeId || 'love';
     const scale = Number(item.cropSpec?.scale ?? item.photoScale ?? 1.0);
@@ -316,13 +318,16 @@ function ShapedPhotoCanvasPrint({
         const drawY = Math.round((H - targetH) / 2);
 
         // Draw exact shaped artwork with zero cutting lines across photo
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(img, drawX, drawY, targetW, targetH);
 
-        // Print order & sizing metadata in margins well outside the artwork area
-        ctx.fillStyle = '#888888';
-        ctx.font = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-        ctx.fillText(`KRIA STUDIO #${orderId} · FRAME ${itemIdx + 1} (${item.shapeName || item.shapeId}) · EXACT SIZE: ${dims.label}`, 25, 35);
-        ctx.fillText(`4×6 PHOTO SHEET · PHYSICAL: ${dims.widthInches}" × ${dims.heightInches}" · MODE: ${photoMode.toUpperCase()} · ${item.quantity || 1} UNIT(S)`, 25, H - 25);
+        // Print order & sizing metadata ONLY when there is generous white margin above (never on 4x6 full-bleed)
+        if (targetH <= H - 120) {
+          ctx.fillStyle = '#888888';
+          ctx.font = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+          ctx.fillText(`KRIA STUDIO #${orderId} · FRAME ${itemIdx + 1} (${item.shapeName || item.shapeId}) · EXACT SIZE: ${dims.label}`, 25, 35);
+        }
       };
       img.src = dataUrl;
     });
@@ -986,7 +991,7 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                   width: ${dims.widthInches}in; 
                   height: ${dims.heightInches}in;
                   max-width: 4in;
-                  max-height: 5.4in;
+                  max-height: 6in;
                   display: flex; 
                   align-items: center; 
                   justify-content: center;
@@ -999,31 +1004,16 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                   object-fit: contain; 
                   display: block; 
                 }
-                .meta-footer {
-                  position: absolute; 
-                  bottom: 0.15in; 
-                  left: 0.25in; 
-                  right: 0.25in;
-                  font-size: 7.5pt; 
-                  color: #777; 
-                  display: flex; 
-                  justify-content: space-between;
-                  border-top: 0.5pt solid #EEE;
-                  padding-top: 2pt;
-                }
               </style>
             </head>
             <body>
+              ${(dims.widthInches >= 3.8 && dims.heightInches >= 5.5) ? '' : `
               <div class="meta-header">
                 <span>KRIA STUDIO #${orderId} · FRAME ${idx + 1} (${item.shapeName || item.shapeId})</span>
                 <span>EXACT SIZE: ${dims.label} (100% SCALE)</span>
-              </div>
+              </div>`}
               <div class="print-frame">
                 <img src="${photoDataUrl}" onload="setTimeout(function(){ window.print(); }, 250);" />
-              </div>
-              <div class="meta-footer">
-                <span>Direct 300 DPI Output · Acrylic Ready · NO CUTTING GUIDES</span>
-                <span>MODE: ${mode.toUpperCase()} · ${dims.widthInches}" × ${dims.heightInches}"</span>
               </div>
             </body>
           </html>
