@@ -65,25 +65,25 @@ export default function ExceptionsQueueView({
         });
       }
 
-      // 3. Packed but missing AWB / Shiprocket error
-      if (o.status === 'Packed' && !o.trackingNumber && !o.shipmentId) {
+      // 3. Explicit order exception status
+      if (o.status === 'Exception') {
         list.push({
-          id: `${o.id}-shipment`,
+          id: `${o.id}-exception`,
           orderId: o.id,
           order: o,
           type: 'shiprocket_error',
-          label: 'Shiprocket AWB Assignment Pending',
-          severity: 'medium',
+          label: 'Order Marked as Exception',
+          severity: 'high',
           age: `${ageHours}h ago`,
           ageHours,
-          suggestedAction: 'Retry Shiprocket courier assignment or check warehouse pickup pincode.',
+          suggestedAction: 'Open order drawer to fix missing PIN/address or resolve shipping blocker.',
           customerName,
           phone
         });
       }
 
       // 4. Overdue unfulfilled order (> 48 hours)
-      if (ageHours > 48 && o.status !== 'Shipped' && o.status !== 'Delivered' && o.status !== 'Cancelled' && o.status !== 'Refunded') {
+      if (ageHours > 48 && !['Shipped', 'Out for Delivery', 'Delivered', 'Cancelled', 'Refunded', 'Refund Requested', 'Exception'].includes(o.status)) {
         list.push({
           id: `${o.id}-overdue`,
           orderId: o.id,
@@ -225,7 +225,7 @@ export default function ExceptionsQueueView({
               onClick={() => setFilterType(t)}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
                 filterType === t
-                  ? 'bg-neutral-900 text-white border-neutral-900'
+                  ? 'bg-[#2C7BE5] text-white border-[#2C7BE5]'
                   : 'bg-white text-neutral-600 border-neutral-200 hover:bg-neutral-50'
               }`}
             >
@@ -321,7 +321,7 @@ export default function ExceptionsQueueView({
                 <button
                   type="button"
                   onClick={() => setResolvingException(ex)}
-                  className="px-4 py-1.5 bg-neutral-900 hover:bg-black text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-2xs"
+                  className="px-4 py-1.5 bg-[#2C7BE5] hover:bg-[#1E68D0] text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-2xs"
                 >
                   Resolve
                 </button>
@@ -380,7 +380,7 @@ export default function ExceptionsQueueView({
                 type="button"
                 onClick={handleResolve}
                 disabled={isSubmitting || !resolutionNote.trim()}
-                className="px-5 py-2 bg-neutral-900 hover:bg-black text-white rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50"
+                className="px-5 py-2 bg-[#2C7BE5] hover:bg-[#1E68D0] text-white rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50"
               >
                 {isSubmitting ? 'Resolving…' : 'Confirm Resolution'}
               </button>

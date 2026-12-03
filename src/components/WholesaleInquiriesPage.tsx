@@ -418,12 +418,18 @@ export default function WholesaleInquiriesPage({
                             <Minus className="h-3.5 w-3.5" />
                           </button>
                           <input
-                            type="number"
-                            min="25"
-                            max="10000"
-                            step="25"
-                            value={st.customQty}
-                            onChange={(e) => handleCustomQtyChange(shape.id, parseInt(e.target.value) || 25)}
+                            type="text"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            defaultValue={st.customQty}
+                            key={`${shape.id}-${st.customQty}`}
+                            onBlur={(e) => {
+                              const parsed = parseInt(e.target.value.replace(/\D/g, ''), 10);
+                              const next = !Number.isNaN(parsed) && parsed >= 25 ? Math.min(10000, parsed) : 25;
+                              e.target.value = String(next);
+                              handleCustomQtyChange(shape.id, next);
+                            }}
+                            onKeyDown={(e) => { if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur(); }}
                             className="flex-1 bg-white border border-neutral-300 rounded-lg py-1 px-2 text-center font-mono text-xs font-bold focus:outline-none focus:border-neutral-900"
                           />
                           <button
@@ -720,12 +726,18 @@ export default function WholesaleInquiriesPage({
                         Estimated Quantity
                       </label>
                       <input
-                        type="number"
-                        min="25"
-                        max="20000"
-                        step="25"
-                        value={formQty}
-                        onChange={(e) => setFormQty(parseInt(e.target.value) || 50)}
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        defaultValue={formQty}
+                        key={`inquiry-${formQty}`}
+                        onBlur={(e) => {
+                          const parsed = parseInt(e.target.value.replace(/\D/g, ''), 10);
+                          const next = !Number.isNaN(parsed) && parsed >= 25 ? Math.min(20000, parsed) : 50;
+                          e.target.value = String(next);
+                          setFormQty(next);
+                        }}
+                        onKeyDown={(e) => { if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur(); }}
                         className="w-full bg-neutral-50 border border-neutral-300 rounded-xl px-3.5 py-2.5 text-xs text-neutral-900 font-mono font-bold focus:outline-none focus:border-neutral-900"
                       />
                     </div>

@@ -3325,6 +3325,7 @@ app.get("/api/admin/customers", requireAdmin, async (_req, res) => {
     const customerMap = new Map<string, any>();
 
     for (const o of allOrders) {
+      if ((o as any).isTest || String(o.id).startsWith("TEST-")) continue;
       const phone = o.shippingDetails?.phone || o.shippingDetails?.phoneNumber || "";
       const email = o.shippingDetails?.email || "";
       const name = o.shippingDetails?.fullName || o.shippingDetails?.name || "Guest Customer";
@@ -3551,6 +3552,7 @@ app.get("/api/admin/export/orders.csv", requireAdmin, async (_req, res) => {
     ];
 
     for (const o of allOrders) {
+      if ((o as any).isTest || String(o.id).startsWith("TEST-")) continue;
       const name = `"${(o.shippingDetails?.fullName || o.shippingDetails?.name || '').replace(/"/g, '""')}"`;
       const phone = o.shippingDetails?.phone || '';
       const city = `"${(o.shippingDetails?.city || '').replace(/"/g, '""')}"`;

@@ -45,6 +45,7 @@ export default function CustomerManagementView({
     if (customers.length > 0) return customers;
     const map = new Map<string, any>();
     for (const o of orders) {
+      if (o.isTest || String(o.id).startsWith('TEST-')) continue;
       const phone = o.shippingDetails?.phone || '';
       const email = o.shippingDetails?.email || '';
       const name = o.shippingDetails?.fullName || o.shippingDetails?.name || 'Customer';
