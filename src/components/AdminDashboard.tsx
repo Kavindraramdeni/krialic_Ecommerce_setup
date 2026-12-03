@@ -1492,9 +1492,9 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
   const exceptionOrders = useMemo(() => {
     return orders.filter(o => {
       const isUnverifiedPayment = o.status === 'Pending' && !o.transactionId;
-      const isPackedWithoutAWB = o.status === 'Packed' && !o.trackingNumber && !o.shipmentId;
+      const isPackedWithoutAWB = o.status === 'Packed' && (!o.trackingNumber || o.trackingNumber === 'UNASSIGNED') && !o.shipmentId;
       const isIncompleteAddress = !o.shippingDetails?.pincode || !o.shippingDetails?.phone;
-      const isTerminal = o.status === 'Cancelled' || o.status === 'Refunded';
+      const isTerminal = o.status === 'Cancelled' || o.status === 'Refunded' || o.status === 'Exception';
       return isUnverifiedPayment || isPackedWithoutAWB || isIncompleteAddress || isTerminal;
     }).map(o => {
       let reason = 'Requires operational attention';
@@ -3123,73 +3123,171 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                     <thead className="bg-[#FAF8F5] text-neutral-600 border-b border-neutral-200 text-[11px] uppercase tracking-wider font-semibold">
                       <tr>
                         <th className="py-2.5 px-3">Order</th>
-                        <th className="py-2.5 px-3">Recipient & Address</th>
+                        <th className="py-2.5 px-3">Order Status</th>
+                        <th className="py-2.5 px-3">Recipient</th>
+                        <th className="py-2.5 px-3">Destination</th>
                         <th className="py-2.5 px-3">Shipment ID</th>
-                        <th className="py-2.5 px-3">AWB Tracking</th>
+                        <th className="py-2.5 px-3">AWB</th>
                         <th className="py-2.5 px-3">Courier</th>
-                        <th className="py-2.5 px-3 text-right">Dispatch Actions</th>
+                        <th className="py-2.5 px-3">Shipment Status</th>
+                        <th className="py-2.5 px-3 text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-neutral-100">
                       {orders
-                        .filter(o => ['Packed', 'Shipped', 'Out for Delivery', 'Delivered'].includes(o.status) || o.shipmentId || o.trackingNumber)
-                        .map((order) => (
+                        .map((order) => {
+                          const hasAwb = Boolean(order.trackingNumber && order.trackingNumber !== 'UNASSIGNED' && order.trackingNumber !== 'PENDING');
+                          const shipmentId =
+                            order.shipmentId ||
+                            ((order.history || [])
+                              .map((h: any) => String(h.note || '').match(/Shiprocket shipment #(\d+)/i))
+                              .find(Boolean)?.[1] ?? '');
+                          const isPickupScheduled =
+                            hasAwb &&
+                            (Boolean(order.pickupScheduled) ||
+                              (order.history || []).some((h: any) => {
+                                const s = String(h.status || '').toLowerCase();
+                                const n = String(h.note || '').toLowerCase();
+                                return s === 'pickup scheduled' || n.includes('pickup scheduled with shiprocket') || n.includes('courier pickup scheduled');
+                              }));
+                          const isTestOrder = String(order.id).startsWith('TEST-');
+
+                          let shipmentStatus = 'Not created';
+                          if (order.status === 'Cancelled') shipmentStatus = 'Cancelled';
+                          else if (order.status === 'Refund Requested' || order.status === 'Refunded') shipmentStatus = 'Refund Pending';
+                          else if (order.status === 'Exception') shipmentStatus = 'Exception';
+                          else if (order.status === 'Delivered') shipmentStatus = 'Delivered';
+                          else if (order.status === 'Out for Delivery') shipmentStatus = 'Out for Delivery';
+                          else if (order.status === 'Shipped') shipmentStatus = 'Picked Up / In Transit';
+                          else if (isPickupScheduled) shipmentStatus = 'Pickup Scheduled';
+                          else if (hasAwb) shipmentStatus = 'AWB Assigned';
+                          else if (shipmentId) shipmentStatus = 'Shipment Created';
+
+                          return (
                           <tr key={order.id} className="hover:bg-neutral-50 transition-colors">
                             <td className="py-3 px-3">
-                              <span className="font-mono font-bold text-neutral-900">#{order.id}</span>
-                              <div className="text-[11px] text-neutral-400">{order.status}</div>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-mono font-bold text-neutral-900">#{order.id}</span>
+                                {isTestOrder && (
+                                  <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-[9px] font-bold uppercase">
+                                    TEST DATA
+                                  </span>
+                                )}
+                              </div>
                             </td>
                             <td className="py-3 px-3">
-                              <div className="font-medium text-neutral-900">{order.shippingDetails?.fullName}</div>
-                              <div className="text-[11px] text-neutral-500">{order.shippingDetails?.city}, {order.shippingDetails?.pincode}</div>
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${getStatusBadge(order.status)}`}>
+                                {order.status}
+                              </span>
                             </td>
-                            <td className="py-3 px-3 font-mono">
-                              {order.shipmentId ? (
-                                <span className="text-neutral-800">#{order.shipmentId}</span>
+                            <td className="py-3 px-3 font-medium text-neutral-900">
+                              {order.shippingDetails?.fullName || 'Customer'}
+                            </td>
+                            <td className="py-3 px-3 text-[11px] text-neutral-600">
+                              {order.shippingDetails?.city || '—'}{order.shippingDetails?.pincode ? `, ${order.shippingDetails.pincode}` : ' · Missing PIN'}
+                            </td>
+                            <td className="py-3 px-3 font-mono text-[11px]">
+                              {shipmentId ? (
+                                <span className="text-neutral-800">{shipmentId}</span>
                               ) : (
-                                <span className="text-amber-700 italic">Not created</span>
+                                <span className="text-neutral-400 italic">Not created</span>
                               )}
                             </td>
-                            <td className="py-3 px-3 font-mono">
-                              {order.trackingNumber ? (
+                            <td className="py-3 px-3 font-mono text-[11px]">
+                              {hasAwb ? (
                                 <span className="font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
                                   {order.trackingNumber}
                                 </span>
                               ) : (
-                                <span className="text-neutral-400">Pending</span>
+                                <span className="text-neutral-400">Not assigned</span>
                               )}
                             </td>
-                            <td className="py-3 px-3 font-medium">
-                              {order.courierName || 'Shiprocket'}
+                            <td className="py-3 px-3 font-medium text-[11px]">
+                              {hasAwb && order.courierName && order.courierName !== 'Not assigned' ? order.courierName : <span className="text-neutral-400">Not assigned</span>}
                             </td>
-                            <td className="py-3 px-3 text-right space-x-2">
-                              {!order.shipmentId && (
+                            <td className="py-3 px-3 text-[11px] font-semibold text-neutral-800">
+                              {shipmentStatus}
+                            </td>
+                            <td className="py-3 px-3 text-right">
+                              {['Pending', 'Payment Verified', 'WhatsApp Order', 'Processing', 'Production', 'Quality Check'].includes(order.status) && (
+                                <span className="text-[11px] text-neutral-400 italic">No dispatch action</span>
+                              )}
+                              {order.status === 'Packed' && !shipmentId && !hasAwb && (
                                 <button
                                   onClick={() => handleSyncShiprocket(order.id)}
-                                  className="px-3 py-1 bg-neutral-900 hover:bg-black text-white text-[11px] font-semibold tracking-wide rounded-lg transition-colors cursor-pointer"
+                                  className="px-3 py-1 bg-[#2C7BE5] hover:bg-[#1E68D0] text-white text-[11px] font-semibold rounded-lg transition-colors cursor-pointer"
                                 >
-                                  Create AWB
+                                  Create Shipment
                                 </button>
                               )}
-                              {order.trackingNumber && (
-                                <>
-                                  <button
-                                    onClick={() => handleGeneratePDFLabel(order)}
-                                    className="px-2.5 py-1 bg-neutral-100 hover:bg-neutral-200 text-neutral-800 text-[11px] font-semibold tracking-wide rounded-lg transition-colors"
-                                  >
-                                    Label PDF
-                                  </button>
-                                  <button
-                                    onClick={() => handleScheduleCourierPickup(order.id)}
-                                    className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-[11px] font-semibold tracking-wide rounded-lg transition-colors"
-                                  >
-                                    Pickup
-                                  </button>
-                                </>
+                              {order.status === 'Packed' && shipmentId && !hasAwb && (
+                                <button
+                                  onClick={() => handleSyncShiprocket(order.id)}
+                                  className="px-3 py-1 bg-[#2C7BE5] hover:bg-[#1E68D0] text-white text-[11px] font-semibold rounded-lg transition-colors cursor-pointer"
+                                >
+                                  Assign Courier / AWB
+                                </button>
+                              )}
+                              {order.status === 'Packed' && hasAwb && !isPickupScheduled && (
+                                <button
+                                  onClick={() => order.shiprocketLabelUrl ? handleGeneratePDFLabel(order) : handleScheduleCourierPickup(order.id)}
+                                  className="px-3 py-1 bg-blue-50 hover:bg-blue-100 text-[#1E68D0] border border-blue-200 text-[11px] font-semibold rounded-lg transition-colors cursor-pointer"
+                                >
+                                  {order.shiprocketLabelUrl ? 'Download / Print Label' : 'Schedule Pickup'}
+                                </button>
+                              )}
+                              {order.status === 'Packed' && hasAwb && isPickupScheduled && (
+                                <button
+                                  onClick={() => openDrawerForOrder(order)}
+                                  className="px-3 py-1 bg-blue-50 hover:bg-blue-100 text-[#1E68D0] border border-blue-200 text-[11px] font-semibold rounded-lg transition-colors cursor-pointer"
+                                >
+                                  View Pickup Details
+                                </button>
+                              )}
+                              {['Shipped', 'Out for Delivery'].includes(order.status) && (
+                                <button
+                                  onClick={() => openDrawerForOrder(order)}
+                                  className="px-3 py-1 bg-blue-50 hover:bg-blue-100 text-[#1E68D0] border border-blue-200 text-[11px] font-semibold rounded-lg transition-colors cursor-pointer"
+                                >
+                                  Track Shipment
+                                </button>
+                              )}
+                              {order.status === 'Delivered' && (
+                                <button
+                                  onClick={() => openDrawerForOrder(order)}
+                                  className="px-3 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-semibold rounded-lg transition-colors cursor-pointer"
+                                >
+                                  View POD
+                                </button>
+                              )}
+                              {order.status === 'Exception' && (
+                                <button
+                                  onClick={() => setActiveNav('exceptions')}
+                                  className="px-3 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-semibold rounded-lg transition-colors cursor-pointer"
+                                >
+                                  Resolve Issue
+                                </button>
+                              )}
+                              {order.status === 'Cancelled' && (
+                                <button
+                                  onClick={() => openDrawerForOrder(order)}
+                                  className="px-3 py-1 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-[11px] font-semibold rounded-lg transition-colors cursor-pointer"
+                                >
+                                  View Details
+                                </button>
+                              )}
+                              {['Refund Requested', 'Refunded'].includes(order.status) && (
+                                <button
+                                  onClick={() => setActiveNav('refunds')}
+                                  className="px-3 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-semibold rounded-lg transition-colors cursor-pointer"
+                                >
+                                  Manage Refund
+                                </button>
                               )}
                             </td>
                           </tr>
-                        ))}
+                          );
+                        })}
                     </tbody>
                   </table>
                 </div>
