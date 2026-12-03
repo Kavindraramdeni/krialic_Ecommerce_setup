@@ -399,7 +399,7 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
   // Search & Filtering State
   const [searchQuery, setSearchQuery] = useState('');
   const [orderFilter, setOrderFilter] = useState<'All' | 'Pending' | 'Production' | 'Quality Check' | 'Packed' | 'Shipped' | 'Exceptions'>('All');
-  const [productionStageTab, setProductionStageTab] = useState<'print' | 'assembly' | 'qc' | 'packed'>('print');
+  const [productionStageTab, setProductionStageTab] = useState<'print' | 'packed'>('print');
   const [logisticsFilter, setLogisticsFilter] = useState<'all' | 'needs_shipment' | 'needs_pickup' | 'in_transit'>('all');
 
   // Bulk Selection State
@@ -2711,25 +2711,38 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
           {activeNav === 'production' && (
             <div className="space-y-4">
               
-              {/* Pipeline Stage Header Tabs */}
-              <div className="grid grid-cols-4 gap-3 text-xs">
+              {/* Pipeline Stage Header Tabs (2 Clean Warehouse Stages) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 {[
-                  { id: 'print', label: '1. Print Queue', count: orders.filter(o => ['Pending', 'Payment Verified', 'Processing'].includes(o.status)).length },
-                  { id: 'assembly', label: '2. Frame Assembly', count: orders.filter(o => o.status === 'Production').length },
-                  { id: 'qc', label: '3. Quality Inspection', count: orders.filter(o => o.status === 'Quality Check').length },
-                  { id: 'packed', label: '4. Packed & Ready', count: orders.filter(o => o.status === 'Packed').length }
+                  {
+                    id: 'print',
+                    label: '1. Print Queue',
+                    subtitle: 'Paid orders waiting for photo print, A6 invoice & packing',
+                    count: orders.filter(o => ['Paid', 'Payment Verified', 'Processing', 'Production', 'Quality Check'].includes(o.status)).length
+                  },
+                  {
+                    id: 'packed',
+                    label: '2. Packed & Ready for Dispatch',
+                    subtitle: 'Invoice inside box · Create Shiprocket shipment & AWB label outside',
+                    count: orders.filter(o => o.status === 'Packed').length
+                  }
                 ].map((st) => (
                   <button
                     key={st.id}
                     onClick={() => setProductionStageTab(st.id as any)}
-                    className={`p-3.5 rounded-2xl text-left border transition-all cursor-pointer ${
+                    className={`p-4 rounded-2xl text-left border transition-all cursor-pointer ${
                       productionStageTab === st.id 
                         ? 'bg-neutral-900 text-white border-neutral-900 shadow-sm' 
                         : 'bg-white text-neutral-700 border-neutral-200 hover:border-neutral-300'
                     }`}
                   >
-                    <div className="text-[11px] uppercase font-semibold tracking-wider opacity-75">{st.label}</div>
-                    <div className="text-xl font-bold mt-1 tabular-nums">{st.count} orders</div>
+                    <div className="flex items-center justify-between">
+                      <div className="text-[11px] uppercase font-semibold tracking-wider opacity-80">{st.label}</div>
+                      <div className="text-lg font-bold tabular-nums">{st.count} orders</div>
+                    </div>
+                    <div className={`text-[11px] mt-1 ${productionStageTab === st.id ? 'text-neutral-300' : 'text-neutral-500'}`}>
+                      {st.subtitle}
+                    </div>
                   </button>
                 ))}
               </div>
@@ -2739,16 +2752,14 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                 <div className="flex items-center justify-between border-b border-neutral-200 pb-3">
                   <div>
                     <h3 className="font-sans text-lg font-bold tracking-tight text-neutral-900">
-                      {productionStageTab === 'print' && 'Print Queue — High-Res 300 DPI Export & Paper Canvas'}
-                      {productionStageTab === 'assembly' && 'Assembly Floor — Acrylic Cutting & Magnetic Backing'}
-                      {productionStageTab === 'qc' && 'Quality Control Gate — Surface Inspection & Adhesion Check'}
-                      {productionStageTab === 'packed' && 'Packed Orders — Boxed & Weighed for Courier Pickup'}
+                      {productionStageTab === 'print'
+                        ? '1. Print Queue — Paid Orders Waiting for Processing'
+                        : '2. Packed & Ready — Create Shiprocket Shipment & AWB Label'}
                     </h3>
                     <p className="text-xs text-neutral-500 mt-0.5 font-medium">
-                      {productionStageTab === 'print' && 'Download adjusted photos or trigger 4x6 print paper sheets'}
-                      {productionStageTab === 'assembly' && 'Mounting printed artwork into custom acrylic shapes'}
-                      {productionStageTab === 'qc' && 'Gatekeeping against scratches, bubble artifacts, or edge misalignments'}
-                      {productionStageTab === 'packed' && 'Ready for Shiprocket AWB manifest and dispatch'}
+                      {productionStageTab === 'print'
+                        ? 'Orders appear automatically after verified payment. Print adjusted photo & A6 GST invoice before packing.'
+                        : 'GST invoice goes inside the box. Generate Shiprocket AWB & paste AWB label outside.'}
                     </p>
                   </div>
                 </div>
@@ -2756,14 +2767,15 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                 <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
                   {orders
                     .filter(o => {
-                      if (productionStageTab === 'print') return ['Pending', 'Payment Verified', 'Processing'].includes(o.status);
-                      if (productionStageTab === 'assembly') return o.status === 'Production';
-                      if (productionStageTab === 'qc') return o.status === 'Quality Check';
+                      if (productionStageTab === 'print') {
+                        return ['Paid', 'Payment Verified', 'Processing', 'Production', 'Quality Check'].includes(o.status);
+                      }
                       if (productionStageTab === 'packed') return o.status === 'Packed';
                       return false;
                     })
                     .map((order) => {
                       const firstItem = (order.cart || [])[0] || {};
+                      const hasPhoto = Boolean(firstItem.previewUrl || firstItem.originalUrl);
                       return (
                         <div key={order.id} className="border border-neutral-200 rounded-2xl p-4 bg-[#FAF8F5]/50 hover:bg-white transition-all space-y-3">
                           <div className="flex items-start justify-between">
@@ -2778,75 +2790,93 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
 
                           <div className="flex gap-3 items-center bg-white p-2.5 rounded-xl border border-neutral-200">
                             <img 
-                              src={firstItem.previewUrl || '/images/Landingprofile.png'} 
+                              src={getSafePhotoUrl(firstItem.previewUrl || firstItem.originalUrl)} 
                               alt="Item" 
-                              className="w-14 h-14 object-cover rounded-lg border border-neutral-200"
+                              onError={(e) => { e.currentTarget.src = '/images/Landingprofile.png'; }}
+                              className="w-14 h-14 object-cover rounded-lg border border-neutral-200 shrink-0"
                             />
-                            <div className="flex-1 min-w-0">
+                            <div className="flex-1 min-w-0 space-y-1">
                               <div className="font-semibold truncate text-neutral-800">{firstItem.shapeName || 'Acrylic Magnet'}</div>
-                              <div className="text-[11px] text-neutral-500">{(order.cart || []).length} frame(s) · {firstItem.shapeId}</div>
-                              
-                              <div className="flex flex-wrap gap-1.5 mt-2">
-                                <button
-                                  onClick={() => handleDownloadOrderPhotosZip(order)}
-                                  disabled={isZippingOrderId === order.id}
-                                  className="text-[10px] bg-neutral-100 hover:bg-neutral-200 text-neutral-800 font-semibold px-2 py-0.5 rounded flex items-center gap-1 border border-neutral-200 transition cursor-pointer"
-                                  title="Download all customer photos in a ZIP"
-                                >
-                                  <Download className="h-2.5 w-2.5" />
-                                  <span>{isZippingOrderId === order.id ? '…' : 'ZIP'}</span>
-                                </button>
-                                <button
-                                  onClick={() => setIsPrintWorkOrderOpen(order)}
-                                  className="text-[10px] bg-amber-50 hover:bg-amber-100 text-amber-900 font-semibold px-2 py-0.5 rounded flex items-center gap-1 border border-amber-200 transition cursor-pointer"
-                                  title="Open 4×6 photo sheet printing workstation"
-                                >
-                                  <Printer className="h-2.5 w-2.5" />
-                                  <span>4×6 Sheet</span>
-                                </button>
+                              <div className="text-[11px] text-neutral-500">
+                                {(order.cart || []).length} frame(s) · {firstItem.selectedSize || firstItem.shapeId}
+                              </div>
+                              <div className="flex flex-wrap gap-1">
+                                <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-full border ${
+                                  hasPhoto ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'
+                                }`}>
+                                  {hasPhoto ? '✓ Customer photo' : 'Missing photo'}
+                                </span>
+                                <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                  ✓ Adjusted print ready
+                                </span>
                               </div>
                             </div>
                           </div>
 
-                          <div className="pt-1 flex gap-2">
-                            {productionStageTab === 'print' && (
-                              <button
-                                onClick={() => handleUpdateStatus(order.id, 'Production', 'Printing complete. Moved to Assembly.')}
-                                className="w-full py-2 bg-neutral-900 hover:bg-black text-white text-[11px] font-semibold tracking-wide rounded-xl transition cursor-pointer"
-                              >
-                                Print Done → Assembly
-                              </button>
-                            )}
-
-                            {productionStageTab === 'assembly' && (
-                              <button
-                                onClick={() => handleUpdateStatus(order.id, 'Quality Check', 'Assembly complete. Moved to Quality Check.')}
-                                className="w-full py-2 bg-purple-900 hover:bg-purple-950 text-white text-[11px] font-semibold tracking-wide rounded-xl transition cursor-pointer"
-                              >
-                                Assembly Done → QC
-                              </button>
-                            )}
-
-                            {productionStageTab === 'qc' && (
-                              <div className="flex gap-2 w-full">
+                          {productionStageTab === 'print' && (
+                            <div className="space-y-2 pt-1">
+                              <div className="grid grid-cols-2 gap-1.5">
                                 <button
-                                  onClick={() => handleUpdateStatus(order.id, 'Packed', 'QC Passed. Packed in branded box.')}
-                                  className="flex-1 py-2 bg-emerald-800 hover:bg-emerald-900 text-white text-[11px] font-semibold tracking-wide rounded-xl transition cursor-pointer"
+                                  onClick={() => handlePrintSingleItemPhoto(firstItem, order.id, 0, 'adjusted')}
+                                  className="py-1.5 px-2 bg-neutral-900 hover:bg-black text-white text-[11px] font-semibold rounded-lg flex items-center justify-center gap-1 transition cursor-pointer"
                                 >
-                                  Pass QC & Pack ✓
+                                  <Printer className="h-3 w-3" />
+                                  <span>Print Adjusted</span>
+                                </button>
+                                <button
+                                  onClick={() => handleDownloadAdjustedPhoto(order.id, 0, firstItem)}
+                                  className="py-1.5 px-2 bg-white hover:bg-neutral-100 text-neutral-800 border border-neutral-300 text-[11px] font-semibold rounded-lg flex items-center justify-center gap-1 transition cursor-pointer"
+                                >
+                                  <Download className="h-3 w-3" />
+                                  <span>Download</span>
                                 </button>
                               </div>
-                            )}
+                              <div className="grid grid-cols-2 gap-1.5">
+                                <button
+                                  onClick={() => handleDownloadTaxInvoiceA6PDF(order)}
+                                  className="py-1.5 px-2 bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-200 text-[11px] font-semibold rounded-lg flex items-center justify-center gap-1 transition cursor-pointer"
+                                >
+                                  <FileText className="h-3 w-3 text-amber-700" />
+                                  <span>GST Invoice (A6)</span>
+                                </button>
+                                <button
+                                  onClick={async () => {
+                                    for (let i = 0; i < (order.cart || []).length; i++) {
+                                      await handleUpdateItemStatus(order.id, i, 'packed');
+                                    }
+                                    await handleUpdateStatus(order.id, 'Packed', 'Order confirmed packed by warehouse.');
+                                  }}
+                                  className="py-1.5 px-2 bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-semibold rounded-lg transition cursor-pointer"
+                                >
+                                  Mark as Packed ✓
+                                </button>
+                              </div>
+                            </div>
+                          )}
 
-                            {productionStageTab === 'packed' && (
+                          {productionStageTab === 'packed' && (
+                            <div className="pt-1 space-y-1.5">
                               <button
-                                onClick={() => openDrawerForOrder(order)}
-                                className="w-full py-2 bg-blue-900 hover:bg-blue-950 text-white text-[11px] font-semibold tracking-wide rounded-xl transition cursor-pointer"
+                                onClick={() => handleSyncShiprocket(order.id)}
+                                className="w-full py-2 bg-[#2C7BE5] hover:bg-[#1E68D0] text-white text-[11px] font-semibold rounded-xl transition cursor-pointer"
                               >
-                                {order.trackingNumber ? 'View AWB & Print Label' : 'Create Shiprocket AWB →'}
+                                {order.trackingNumber && order.trackingNumber !== 'UNASSIGNED'
+                                  ? `AWB: ${order.trackingNumber} · Sync`
+                                  : 'Create Shiprocket Shipment & AWB →'}
                               </button>
-                            )}
-                          </div>
+                              <button
+                                onClick={() => handleGeneratePDFLabel(order)}
+                                disabled={!order.shiprocketLabelUrl}
+                                className={`w-full py-1.5 text-[11px] font-semibold rounded-xl border transition ${
+                                  order.shiprocketLabelUrl
+                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100 cursor-pointer'
+                                    : 'bg-neutral-50 text-neutral-400 border-neutral-200 cursor-not-allowed'
+                                }`}
+                              >
+                                {order.shiprocketLabelUrl ? 'Download AWB Label (Outside Box)' : 'AWB Label Pending'}
+                              </button>
+                            </div>
+                          )}
                         </div>
                       );
                     })}
