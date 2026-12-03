@@ -399,7 +399,7 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
 
   // Search & Filtering State
   const [searchQuery, setSearchQuery] = useState('');
-  const [orderFilter, setOrderFilter] = useState<'All' | 'Pending' | 'Production' | 'Quality Check' | 'Packed' | 'Shipped' | 'Exceptions'>('All');
+  const [orderFilter, setOrderFilter] = useState<'All' | 'Pending' | 'Production' | 'Packed' | 'Shipped' | 'Exceptions'>('All');
   const [productionStageTab, setProductionStageTab] = useState<'print' | 'shipment' | 'delivery'>('print');
   const [logisticsFilter, setLogisticsFilter] = useState<'all' | 'needs_shipment' | 'needs_pickup' | 'in_transit'>('all');
 
@@ -1212,9 +1212,17 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
 
   const handleBatchAdvanceToProduction = async () => {
     if (selectedOrderIds.length === 0) return;
-    if (!confirm(`Move ${selectedOrderIds.length} orders to Production stage?`)) return;
+    const eligibleIds = selectedOrderIds.filter((id) => {
+      const ord = orders.find((o) => o.id === id);
+      return ord && ['Pending', 'Payment Verified', 'WhatsApp Order', 'Processing'].includes(ord.status);
+    });
+    if (eligibleIds.length === 0) {
+      alert('None of the selected orders are in Pending/Payment Verified stage.');
+      return;
+    }
+    if (!confirm(`Move ${eligibleIds.length} eligible pre-production order(s) to Production stage? (Packed/Shipped/Delivered/Cancelled orders will be skipped)`)) return;
     setIsBulkProcessing(true);
-    for (const id of selectedOrderIds) {
+    for (const id of eligibleIds) {
       await handleUpdateStatus(id, 'Production', 'Batch transitioned to Production stage.');
     }
     setIsBulkProcessing(false);
@@ -2490,13 +2498,13 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                 
                 {/* Filter Tabs */}
                 <div className="flex flex-wrap gap-1.5 text-xs font-medium">
-                  {(['All', 'Pending', 'Production', 'Quality Check', 'Packed', 'Shipped', 'Exceptions'] as const).map((filter) => (
+                  {(['All', 'Pending', 'Production', 'Packed', 'Shipped', 'Exceptions'] as const).map((filter) => (
                     <button
                       key={filter}
                       onClick={() => setOrderFilter(filter)}
                       className={`px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
                         orderFilter === filter 
-                          ? 'bg-neutral-900 text-white font-semibold' 
+                          ? 'bg-[#2C7BE5] text-white font-semibold' 
                           : 'bg-[#FAF8F5] text-neutral-600 hover:text-black hover:bg-neutral-100'
                       }`}
                     >
