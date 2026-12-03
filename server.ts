@@ -3539,19 +3539,19 @@ const DEFAULT_CATALOG_PRODUCTS = [
 app.get(["/api/products", "/api/admin/products"], async (_req, res) => {
   try {
     const { data: products, error } = await DB.supabase.from("products").select("*").order("created_at", { ascending: false });
-    if (error || !products || products.length === 0) {
-      return res.json({ success: true, products: DEFAULT_CATALOG_PRODUCTS });
+    if (error) {
+      return res.status(500).json({ success: false, error: error.message || "Failed to fetch products from database." });
     }
     const defaultById = new Map(DEFAULT_CATALOG_PRODUCTS.map((p) => [p.id, p]));
-    const filtered = products
+    const filtered = (products || [])
       .filter((p: any) => !RETIRED_CATALOG_IDS.has(p.id))
       .map((p: any) => {
         const def = defaultById.get(p.id);
-        return def ? { ...p, sizes: def.sizes } : p;
+        return def && !p.sizes ? { ...p, sizes: def.sizes } : p;
       });
     return res.json({ success: true, products: filtered });
   } catch (err: any) {
-    return res.json({ success: true, products: DEFAULT_CATALOG_PRODUCTS });
+    return res.status(500).json({ success: false, error: err?.message || "Database connection error while loading products." });
   }
 });
 

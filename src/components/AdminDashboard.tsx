@@ -2731,7 +2731,44 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
           )}
 
           {/* ════ VIEW 3: DEDICATED PRODUCTION PIPELINE ═════════════════════════ */}
-          {activeNav === 'production' && (
+          {activeNav === 'production' && (() => {
+            const hasValidAwb = (o: any) => Boolean(o.trackingNumber && o.trackingNumber !== 'UNASSIGNED' && o.trackingNumber !== 'PENDING');
+            const getShipmentId = (o: any) => {
+              if (o.shipmentId) return String(o.shipmentId);
+              const match = (o.history || [])
+                .map((h: any) => String(h.note || '').match(/Shiprocket shipment #(\d+)/i))
+                .find(Boolean);
+              return match ? match[1] : '';
+            };
+            const hasPickupScheduled = (o: any) => {
+              if (!hasValidAwb(o)) return false;
+              if (o.pickupScheduled) return true;
+              return (o.history || []).some((h: any) => {
+                const statusStr = String(h.status || '').toLowerCase();
+                const noteStr = String(h.note || '').toLowerCase();
+                return statusStr === 'pickup scheduled' || noteStr.includes('pickup scheduled with shiprocket') || noteStr.includes('courier pickup scheduled');
+              });
+            };
+            const isPrintQueueOrder = (o: any) =>
+              ['Paid', 'Payment Verified', 'Processing', 'Production', 'Quality Check'].includes(o.status);
+            const isDeliveryStatusOrder = (o: any) =>
+              hasValidAwb(o) && (['Shipped', 'Out for Delivery', 'Delivered'].includes(o.status) || (o.status === 'Packed' && hasPickupScheduled(o)));
+            const isShipmentAwbOrder = (o: any) =>
+              (o.status === 'Packed' && !isDeliveryStatusOrder(o)) ||
+              (['Shipped', 'Out for Delivery', 'Delivered'].includes(o.status) && !hasValidAwb(o));
+
+            const printQueueOrders = orders.filter(isPrintQueueOrder);
+            const shipmentAwbOrders = orders.filter(isShipmentAwbOrder);
+            const deliveryStatusOrders = orders.filter(isDeliveryStatusOrder);
+
+            const activeStageOrders =
+              productionStageTab === 'print'
+                ? printQueueOrders
+                : productionStageTab === 'shipment'
+                ? shipmentAwbOrders
+                : deliveryStatusOrders;
+
+            return (
             <div className="space-y-4">
               
               {/* Pipeline Stage Header Tabs (3 Blue-Themed Workflow Stages) */}
@@ -2741,22 +2778,19 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                     id: 'print',
                     label: '1. Print Queue',
                     subtitle: 'Print adjusted photo & A6 invoice · Pack in protective cover & box',
-                    count: orders.filter(o => ['Paid', 'Payment Verified', 'Processing', 'Production', 'Quality Check'].includes(o.status)).length
+                    count: printQueueOrders.length
                   },
                   {
                     id: 'shipment',
                     label: '2. Shipment & AWB',
-                    subtitle: 'Create shipment, print AWB label (outside box) & schedule pickup',
-                    count: orders.filter(o => o.status === 'Packed').length
+                    subtitle: 'Create shipment, assign AWB, print AWB label & schedule pickup',
+                    count: shipmentAwbOrders.length
                   },
                   {
                     id: 'delivery',
                     label: '3. Delivery Status',
-                    subtitle: 'Pickup scheduled → Shipped → Out for Delivery → Delivered (POD)',
-                    count: orders.filter(o =>
-                      ['Shipped', 'Out for Delivery', 'Delivered'].includes(o.status) ||
-                      (o.status === 'Packed' && (o.history || []).some((h: any) => String(h.note || '').toLowerCase().includes('pickup')))
-                    ).length
+                    subtitle: 'Pickup Scheduled → Shipped → Out for Delivery → Delivered (POD)',
+                    count: deliveryStatusOrders.length
                   }
                 ].map((st) => (
                   <button
@@ -2785,39 +2819,32 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                   <div>
                     <h3 className="font-sans text-lg font-bold tracking-tight text-slate-900">
                       {productionStageTab === 'print' && '1. Print Queue — Paid Orders Awaiting Production'}
-                      {productionStageTab === 'shipment' && '2. Shipment & AWB — Create Shipment, Print AWB & Schedule Pickup'}
+                      {productionStageTab === 'shipment' && '2. Shipment & AWB — Packed Orders Awaiting Dispatch'}
                       {productionStageTab === 'delivery' && '3. Delivery Status — Live Courier & POD Tracking'}
                     </h3>
                     <p className="text-xs text-slate-500 mt-0.5 font-medium">
                       {productionStageTab === 'print' && 'Print adjusted photo + A6 GST invoice → place frame in protective cover + invoice inside box → click Packed in Box.'}
-                      {productionStageTab === 'shipment' && 'Create Shiprocket shipment to get Courier & AWB, print AWB label for outside the box, then schedule pickup.'}
-                      {productionStageTab === 'delivery' && 'Tracks Pickup Scheduled → Shipped → Out for Delivery → Delivered with POD.'}
+                      {productionStageTab === 'shipment' && 'One order, one active stage: Create Shiprocket shipment → Assign Courier & AWB → Generate/Print AWB → Schedule Pickup.'}
+                      {productionStageTab === 'delivery' && 'Only orders with an assigned AWB & scheduled/confirmed pickup appear here.'}
                     </p>
                   </div>
                 </div>
 
+                {activeStageOrders.length === 0 ? (
+                  <div className="py-10 text-center text-xs text-slate-400 font-medium">
+                    No orders currently in this stage.
+                  </div>
+                ) : (
                 <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
-                  {orders
-                    .filter(o => {
-                      if (productionStageTab === 'print') {
-                        return ['Paid', 'Payment Verified', 'Processing', 'Production', 'Quality Check'].includes(o.status);
-                      }
-                      if (productionStageTab === 'shipment') {
-                        return o.status === 'Packed';
-                      }
-                      if (productionStageTab === 'delivery') {
-                        return ['Shipped', 'Out for Delivery', 'Delivered'].includes(o.status) ||
-                          (o.status === 'Packed' && (o.history || []).some((h: any) => String(h.note || '').toLowerCase().includes('pickup')));
-                      }
-                      return false;
-                    })
-                    .map((order) => {
+                  {activeStageOrders.map((order) => {
                       const firstItem = (order.cart || [])[0] || {};
                       const hasPhoto = Boolean(firstItem.previewUrl || firstItem.originalUrl);
-                      const hasAwb = Boolean(order.trackingNumber && order.trackingNumber !== 'UNASSIGNED');
+                      const hasAwb = hasValidAwb(order);
+                      const shipmentId = getShipmentId(order);
                       const hasLabel = Boolean(order.shiprocketLabelUrl);
-                      const isPickupScheduled = (order.history || []).some((h: any) => String(h.note || '').toLowerCase().includes('pickup'));
+                      const isPickupScheduled = hasPickupScheduled(order);
                       const parcelWeightG = (order.cart || []).reduce((sum: number, it: any) => sum + 150 * (Number(it.quantity) || 1), 0) || 150;
+                      const isWorking = isUpdatingStatus === order.id;
 
                       return (
                         <div key={order.id} className="border border-slate-200 rounded-2xl p-4 bg-slate-50/50 hover:bg-white transition-all space-y-3">
@@ -2877,13 +2904,14 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                                   </button>
                                 </div>
                                 <button
+                                  disabled={isWorking}
                                   onClick={async () => {
                                     for (let i = 0; i < (order.cart || []).length; i++) {
                                       await handleUpdateItemStatus(order.id, i, 'packed');
                                     }
                                     await handleUpdateStatus(order.id, 'Packed', 'Packed in box with protective cover & A6 invoice.');
                                   }}
-                                  className="w-full py-2 px-2 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold rounded-lg transition cursor-pointer shadow-2xs"
+                                  className="w-full py-2 px-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-[11px] font-semibold rounded-lg transition cursor-pointer shadow-2xs"
                                 >
                                   Packed in Box ✓ (Move to Shipment &amp; AWB)
                                 </button>
@@ -2908,56 +2936,84 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                                   <span>Parcel: 15 × 15 × 5 cm</span>
                                   <span className="font-mono font-semibold text-slate-700">{parcelWeightG}g</span>
                                 </div>
-                                {hasAwb && (
-                                  <div className="pt-1 border-t border-slate-100 space-y-0.5">
-                                    <div className="flex justify-between">
-                                      <span className="text-slate-500">Courier:</span>
-                                      <strong className="text-slate-900">{order.courierName || 'Shiprocket'}</strong>
-                                    </div>
-                                    <div className="flex justify-between">
-                                      <span className="text-slate-500">AWB:</span>
-                                      <strong className="font-mono text-emerald-700">{order.trackingNumber}</strong>
-                                    </div>
+                                <div className="pt-1 border-t border-slate-100 space-y-1">
+                                  <div className="flex justify-between">
+                                    <span className="text-slate-500">Shipment ID:</span>
+                                    <strong className="font-mono text-slate-900">{shipmentId || 'Not created'}</strong>
                                   </div>
-                                )}
+                                  <div className="flex justify-between">
+                                    <span className="text-slate-500">Courier:</span>
+                                    <strong className="text-slate-900">{hasAwb ? (order.courierName || 'Shiprocket') : 'Not assigned'}</strong>
+                                  </div>
+                                  <div className="flex justify-between">
+                                    <span className="text-slate-500">AWB:</span>
+                                    <strong className={`font-mono ${hasAwb ? 'text-emerald-700' : 'text-amber-600'}`}>
+                                      {hasAwb ? order.trackingNumber : 'Unassigned'}
+                                    </strong>
+                                  </div>
+                                  <div className="flex justify-between">
+                                    <span className="text-slate-500">Label Status:</span>
+                                    <strong className={hasLabel ? 'text-emerald-700' : 'text-slate-500'}>
+                                      {hasLabel ? 'Generated' : 'Pending'}
+                                    </strong>
+                                  </div>
+                                  <div className="flex justify-between">
+                                    <span className="text-slate-500">Pickup Status:</span>
+                                    <strong className={isPickupScheduled ? 'text-emerald-700' : 'text-slate-500'}>
+                                      {isPickupScheduled ? 'Scheduled' : 'Not scheduled'}
+                                    </strong>
+                                  </div>
+                                </div>
                               </div>
 
-                              {/* 3 Buttons: Create | Print AWB | Pickup */}
-                              <div className="grid grid-cols-3 gap-1.5 pt-1">
-                                <button
-                                  onClick={() => handleSyncShiprocket(order.id)}
-                                  className={`py-2 px-2 text-[11px] font-semibold rounded-lg transition cursor-pointer ${
-                                    hasAwb
-                                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
-                                      : 'bg-[#2C7BE5] hover:bg-[#1E68D0] text-white shadow-2xs'
-                                  }`}
-                                >
-                                  {hasAwb ? '✓ Created' : 'Create'}
-                                </button>
-                                <button
-                                  onClick={() => handleGeneratePDFLabel(order)}
-                                  disabled={!hasLabel}
-                                  className={`py-2 px-2 text-[11px] font-semibold rounded-lg border transition ${
-                                    hasLabel
-                                      ? 'bg-[#2C7BE5] hover:bg-[#1E68D0] text-white border-[#2C7BE5] cursor-pointer shadow-2xs'
-                                      : 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
-                                  }`}
-                                >
-                                  Print AWB
-                                </button>
-                                <button
-                                  onClick={() => handleScheduleCourierPickup(order.id)}
-                                  disabled={!hasAwb}
-                                  className={`py-2 px-2 text-[11px] font-semibold rounded-lg border transition ${
-                                    isPickupScheduled
-                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 cursor-pointer'
-                                      : hasAwb
-                                      ? 'bg-blue-50 hover:bg-blue-100 text-[#1E68D0] border-blue-200 cursor-pointer'
-                                      : 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
-                                  }`}
-                                >
-                                  {isPickupScheduled ? '✓ Pickup' : 'Pickup'}
-                                </button>
+                              {/* Conditional State-Driven Actions */}
+                              <div className="space-y-1.5 pt-1">
+                                {!shipmentId && !hasAwb && (
+                                  <button
+                                    disabled={isWorking}
+                                    onClick={() => handleSyncShiprocket(order.id)}
+                                    className="w-full py-2 px-3 bg-[#2C7BE5] hover:bg-[#1E68D0] disabled:opacity-60 text-white text-[11px] font-semibold rounded-lg transition cursor-pointer shadow-2xs"
+                                  >
+                                    {isWorking ? 'Creating Shipment…' : 'Create Shipment'}
+                                  </button>
+                                )}
+
+                                {shipmentId && !hasAwb && (
+                                  <button
+                                    disabled={isWorking}
+                                    onClick={() => handleSyncShiprocket(order.id)}
+                                    className="w-full py-2 px-3 bg-[#2C7BE5] hover:bg-[#1E68D0] disabled:opacity-60 text-white text-[11px] font-semibold rounded-lg transition cursor-pointer shadow-2xs"
+                                  >
+                                    {isWorking ? 'Assigning AWB…' : 'Assign Courier & AWB'}
+                                  </button>
+                                )}
+
+                                {hasAwb && (
+                                  <div className="grid grid-cols-2 gap-1.5">
+                                    <button
+                                      disabled={!hasLabel || isWorking}
+                                      onClick={() => handleGeneratePDFLabel(order)}
+                                      className={`py-2 px-2 text-[11px] font-semibold rounded-lg border transition ${
+                                        hasLabel
+                                          ? 'bg-[#2C7BE5] hover:bg-[#1E68D0] text-white border-[#2C7BE5] cursor-pointer shadow-2xs'
+                                          : 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
+                                      }`}
+                                    >
+                                      {hasLabel ? 'Print AWB Label' : 'Label Pending'}
+                                    </button>
+                                    <button
+                                      disabled={!hasLabel || isWorking}
+                                      onClick={() => handleScheduleCourierPickup(order.id)}
+                                      className={`py-2 px-2 text-[11px] font-semibold rounded-lg border transition ${
+                                        hasLabel
+                                          ? 'bg-blue-50 hover:bg-blue-100 text-[#1E68D0] border-blue-200 cursor-pointer'
+                                          : 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
+                                      }`}
+                                    >
+                                      {isWorking ? 'Scheduling…' : 'Schedule Pickup'}
+                                    </button>
+                                  </div>
+                                )}
                               </div>
                             </>
                           )}
@@ -2967,12 +3023,12 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                             <div className="bg-white p-3 rounded-xl border border-slate-200 space-y-2 text-[11px]">
                               <div className="flex justify-between">
                                 <span className="text-slate-500">Courier / AWB:</span>
-                                <strong className="font-mono text-slate-900">{order.courierName || 'Shiprocket'} · {order.trackingNumber || 'Pending'}</strong>
+                                <strong className="font-mono text-slate-900">{order.courierName || 'Shiprocket'} · {order.trackingNumber}</strong>
                               </div>
                               <div className="space-y-1 pt-1 border-t border-slate-100">
                                 {[
-                                  { label: '1. Schedule Pickup', done: isPickupScheduled || ['Shipped', 'Out for Delivery', 'Delivered'].includes(order.status) },
-                                  { label: '2. Shipped (Pickup Confirmed)', done: ['Shipped', 'Out for Delivery', 'Delivered'].includes(order.status) },
+                                  { label: '1. Pickup Scheduled', done: isPickupScheduled || ['Shipped', 'Out for Delivery', 'Delivered'].includes(order.status) },
+                                  { label: '2. Shipped (Courier Pickup Confirmed)', done: ['Shipped', 'Out for Delivery', 'Delivered'].includes(order.status) },
                                   { label: '3. Out for Delivery', done: ['Out for Delivery', 'Delivered'].includes(order.status) },
                                   { label: '4. Delivered', done: order.status === 'Delivered' }
                                 ].map((step) => (
@@ -3002,10 +3058,12 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                       );
                     })}
                 </div>
+                )}
               </div>
 
             </div>
-          )}
+            );
+          })()}
 
           {/* ════ VIEW 4: LOGISTICS & SHIPROCKET DISPATCH ════════════════════════ */}
           {activeNav === 'logistics' && (
