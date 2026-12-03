@@ -11,7 +11,7 @@ export const SHAPE_SAMPLE_IMAGES: Record<MagnetShapeId, string> = {
   landscape: '/images/scenic_landscape_sample_1782458156606.jpg',
   portrait: '/images/couple_portrait_sample_1782458143228.jpg',
   'portrait-wide': '/images/architectural_detail_sample_1782458171090.jpg',
-  grande: '/images/couple_portrait_sample_1782458143228.jpg',
+  grande: '/images/acrylic_magnets_hero_1782423101134.jpg',
   'circle-bloom': '/images/scenic_landscape_sample_1782458156606.jpg',
   hexagon: '/images/architectural_detail_sample_1782458171090.jpg',
   crest: '/images/couple_portrait_sample_1782458143228.jpg',

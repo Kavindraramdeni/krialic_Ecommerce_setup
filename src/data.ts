@@ -58,12 +58,17 @@ export const BASE_SHAPES: MagnetShape[] = [
     price: 349,
     originalPrice: 499,
     dimensions: '4 × 6 inch',
-    description: 'Personalized oversized vertical acrylic magnetic frame.',
+    description: 'Personalized square and rectangular acrylic magnetic frames in 6 studio sizes.',
     shapeClass: 'rounded-[32px] border-2 border-white/40',
     frameRatio: 'aspect-[2/3]',
-    tagline: 'Premium Centerpiece · 4 × 6"',
+    tagline: 'Square & Rectangle · 6 Sizes',
     isTrending: true,
     sizes: [
+      { size: '2 × 2 inch', label: '2 × 2"', price: 199, originalPrice: 299 },
+      { size: '3 × 3 inch', label: '3 × 3"', price: 249, originalPrice: 349 },
+      { size: '4 × 4 inch', label: '4 × 4"', price: 299, originalPrice: 399 },
+      { size: '3.5 × 2.5 inch', label: '3.5 × 2.5"', price: 249, originalPrice: 349 },
+      { size: '3 × 4 inch', label: '3 × 4"', price: 279, originalPrice: 379 },
       { size: '4 × 6 inch', label: '4 × 6"', price: 349, originalPrice: 499 }
     ]
   }
