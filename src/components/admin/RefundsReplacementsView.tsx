@@ -50,6 +50,19 @@ export default function RefundsReplacementsView({
           customerName: o.shippingDetails?.fullName || o.shippingDetails?.name || 'Customer',
           phone: o.shippingDetails?.phone || ''
         });
+      } else if (o.status === 'Refund Requested') {
+        list.push({
+          id: `claim-${o.id}`,
+          orderId: o.id,
+          order: o,
+          type: 'refund',
+          status: 'pending',
+          reason: 'Customer requested refund (awaiting review)',
+          amount: o.grandTotal,
+          date: o.createdAt,
+          customerName: o.shippingDetails?.fullName || o.shippingDetails?.name || 'Customer',
+          phone: o.shippingDetails?.phone || ''
+        });
       } else if (o.status === 'Cancelled') {
         list.push({
           id: `claim-${o.id}`,

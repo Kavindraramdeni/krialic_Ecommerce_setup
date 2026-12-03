@@ -2599,8 +2599,13 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                               </td>
 
                               <td className="py-3 px-3">
-                                <div className="flex items-center gap-1.5 font-mono font-bold text-neutral-900">
+                                <div className="flex items-center gap-1.5 font-mono font-bold text-neutral-900 flex-wrap">
                                   <span>#{order.id}</span>
+                                  {String(order.id).startsWith('TEST-') && (
+                                    <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-[9px] font-bold uppercase tracking-wider">
+                                      TEST DATA
+                                    </span>
+                                  )}
                                   <button
                                     onClick={(e) => { e.stopPropagation(); handleCopy(order.id, `ord-${order.id}`); }}
                                     className="text-neutral-400 hover:text-black"
@@ -2850,7 +2855,14 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                         <div key={order.id} className="border border-slate-200 rounded-2xl p-4 bg-slate-50/50 hover:bg-white transition-all space-y-3">
                           <div className="flex items-start justify-between">
                             <div>
-                              <span className="font-mono font-bold text-slate-900 text-sm">#{order.id}</span>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-mono font-bold text-slate-900 text-sm">#{order.id}</span>
+                                {String(order.id).startsWith('TEST-') && (
+                                  <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-[9px] font-bold uppercase tracking-wider">
+                                    TEST DATA
+                                  </span>
+                                )}
+                              </div>
                               <div className="text-[11px] text-slate-500 font-medium">{order.shippingDetails?.fullName}</div>
                             </div>
                             <span className={`px-2 py-0.5 rounded-full text-[10px] border font-semibold ${getStatusBadge(order.status)}`}>
@@ -3617,8 +3629,13 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
             {/* Drawer Header (Matching Screenshot 3) */}
             <div className="p-5 border-b border-neutral-200 bg-white space-y-2.5">
               <div className="flex items-center justify-between">
-                <h2 className="font-mono text-xl font-bold text-neutral-950 flex items-center gap-2">
+                <h2 className="font-mono text-xl font-bold text-neutral-950 flex items-center gap-2 flex-wrap">
                   <span>#{selectedOrder.id}</span>
+                  {String(selectedOrder.id).startsWith('TEST-') && (
+                    <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold uppercase tracking-wider">
+                      TEST DATA
+                    </span>
+                  )}
                   <button 
                     onClick={() => handleCopy(selectedOrder.id, 'drawer-id')}
                     className="text-neutral-400 hover:text-black cursor-pointer"
