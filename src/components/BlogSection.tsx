@@ -21,7 +21,7 @@ export const BLOG_POSTS: BlogPost[] = [
     readTime: '4 min read',
     date: 'August 2026',
     author: 'KRIA Studio Artisans',
-    image: '/images/couple_portrait_sample_1782458143228.jpg',
+    image: '/images/couple_portrait_sample_1782458143228.webp',
     summary: 'Discover why custom acrylic photo magnets are replacing generic sweets and traditional return gifts for modern Indian weddings and luxury anniversaries.',
     content: [
       'Indian weddings are grand celebrations of love, family, and timeless memories. But for years, hosts have struggled with finding return gifts that guests actually keep rather than discard.',
@@ -40,7 +40,7 @@ export const BLOG_POSTS: BlogPost[] = [
     readTime: '3 min read',
     date: 'July 2026',
     author: 'KRIA Studio Artisans',
-    image: '/images/scenic_landscape_sample_1782458156606.jpg',
+    image: '/images/scenic_landscape_sample_1782458156606.webp',
     summary: 'Move over cheap plastic fridge souvenirs! Learn how polished acrylic arch, polaroid, and heart shapes turn ordinary kitchens into fine art galleries.',
     content: [
       'The modern kitchen is no longer just a place for cooking — it is the centerpiece of the home. Flat, cheap tourist magnets often clutter the fridge and peel over time.',
@@ -59,7 +59,7 @@ export const BLOG_POSTS: BlogPost[] = [
     readTime: '5 min read',
     date: 'August 2026',
     author: 'KRIA Studio Artisans',
-    image: '/images/shape_heart_magnet_1780939430998.png',
+    image: '/images/shape_heart_magnet_1780939430998.webp',
     summary: 'Stuck looking for a meaningful 1st, 5th, or 10th-anniversary gift? Here are 5 thoughtful, personalized gift ideas that stand out from flowers and chocolates.',
     content: [
       'Finding the perfect anniversary gift can feel overwhelming. Flowers fade and chocolates vanish in days — but personalized memory magnets last a lifetime.',

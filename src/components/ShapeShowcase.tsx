@@ -51,22 +51,22 @@ export default function ShapeShowcase({ onSelectShape }: ShapeShowcaseProps) {
   });
 
   const shapeSampleImages: { [key in MagnetShapeId]: string } = {
-    arch: '/images/shape_arch_magnet_1779653475722.png',
-    cloud: '/images/shape_cloud_magnet_1780939383548.png',
-    circle: '/images/shape_circle_family_dog.jpg',
-    polaroid: '/images/shape_polaroid_magnet_1780939416510.png',
-    love: '/images/shape_heart_wedding_couple.png',
-    filmstrip: '/images/shape_filmstrip_magnet_1780939443747.png',
-    custom: '/images/shape_custom_silhouette_1780939456213.png',
-    landscape: '/images/scenic_landscape_sample_1782458156606.jpg',
-    portrait: '/images/couple_portrait_sample_1782458143228.jpg',
-    'portrait-wide': '/images/architectural_detail_sample_1782458171090.jpg',
-    grande: '/images/couple_portrait_sample_1782458143228.jpg',
-    'circle-bloom': '/images/scenic_landscape_sample_1782458156606.jpg',
-    hexagon: '/images/architectural_detail_sample_1782458171090.jpg',
-    crest: '/images/couple_portrait_sample_1782458143228.jpg',
-    oval: '/images/couple_portrait_sample_1782458143228.jpg',
-    'scalloped-stand': '/images/scalloped_stand_product_preview_1782458429878.jpg'
+    arch: '/images/shape_arch_magnet_1779653475722.webp',
+    cloud: '/images/shape_cloud_magnet_1780939383548.webp',
+    circle: '/images/shape_circle_family_dog.webp',
+    polaroid: '/images/shape_polaroid_magnet_1780939416510.webp',
+    love: '/images/shape_heart_wedding_couple.webp',
+    filmstrip: '/images/shape_filmstrip_magnet_1780939443747.webp',
+    custom: '/images/shape_custom_silhouette_1780939456213.webp',
+    landscape: '/images/scenic_landscape_sample_1782458156606.webp',
+    portrait: '/images/couple_portrait_sample_1782458143228.webp',
+    'portrait-wide': '/images/architectural_detail_sample_1782458171090.webp',
+    grande: '/images/couple_portrait_sample_1782458143228.webp',
+    'circle-bloom': '/images/scenic_landscape_sample_1782458156606.webp',
+    hexagon: '/images/architectural_detail_sample_1782458171090.webp',
+    crest: '/images/couple_portrait_sample_1782458143228.webp',
+    oval: '/images/couple_portrait_sample_1782458143228.webp',
+    'scalloped-stand': '/images/scalloped_stand_product_preview_1782458429878.webp'
   };
 
   return (
@@ -167,8 +167,8 @@ export default function ShapeShowcase({ onSelectShape }: ShapeShowcaseProps) {
                           {shape.id === 'filmstrip' ? (
                             <div className="grid grid-rows-3 h-full gap-0.5 p-[1px]">
                               <div className="bg-zinc-800 rounded-xs overflow-hidden"><img src={sampleImage} className="w-full h-full object-cover" referrerPolicy="no-referrer" /></div>
-                              <div className="bg-zinc-800 rounded-xs overflow-hidden"><img src="/images/couple_portrait_sample_1782458143228.jpg" className="w-full h-full object-cover" referrerPolicy="no-referrer" /></div>
-                              <div className="bg-zinc-800 rounded-xs overflow-hidden"><img src="/images/scenic_landscape_sample_1782458156606.jpg" className="w-full h-full object-cover" referrerPolicy="no-referrer" /></div>
+                              <div className="bg-zinc-800 rounded-xs overflow-hidden"><img src="/images/couple_portrait_sample_1782458143228.webp" className="w-full h-full object-cover" referrerPolicy="no-referrer" /></div>
+                              <div className="bg-zinc-800 rounded-xs overflow-hidden"><img src="/images/scenic_landscape_sample_1782458156606.webp" className="w-full h-full object-cover" referrerPolicy="no-referrer" /></div>
                             </div>
                           ) : (
                             <img

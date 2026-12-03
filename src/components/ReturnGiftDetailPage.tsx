@@ -17,27 +17,27 @@ interface ReturnGiftDetailPageProps {
 const RETURN_GIFT_GALLERIES: Record<string, { label: string; url: string }[]> = {
   'rg-ganesha': [
     { label: 'Frame Photo', url: '/images/return_gift_ganesha.svg' },
-    { label: 'How to Use', url: '/images/banner_easy_4step_installation.png' },
-    { label: 'On Fridge', url: '/images/refrigerator_magnets_lifestyle_1782460255084.jpg' },
-    { label: 'Gift Box', url: '/images/banner_memory_deserves_place.png' }
+    { label: 'How to Use', url: '/images/banner_easy_4step_installation.webp' },
+    { label: 'On Fridge', url: '/images/refrigerator_magnets_lifestyle_1782460255084.webp' },
+    { label: 'Gift Box', url: '/images/banner_memory_deserves_place.webp' }
   ],
   'rg-teddy': [
     { label: 'Frame Photo', url: '/images/return_gift_baby_teddy.svg' },
-    { label: 'How to Use', url: '/images/banner_easy_4step_installation.png' },
-    { label: 'On Fridge', url: '/images/refrigerator_magnets_lifestyle_1782460255084.jpg' },
-    { label: 'Gift Box', url: '/images/banner_perfect_for_magnetic_surfaces.png' }
+    { label: 'How to Use', url: '/images/banner_easy_4step_installation.webp' },
+    { label: 'On Fridge', url: '/images/refrigerator_magnets_lifestyle_1782460255084.webp' },
+    { label: 'Gift Box', url: '/images/banner_perfect_for_magnetic_surfaces.webp' }
   ],
   'rg-wedding': [
     { label: 'Frame Photo', url: '/images/return_gift_wedding_favor.svg' },
-    { label: 'How to Use', url: '/images/banner_easy_4step_installation.png' },
-    { label: 'On Fridge', url: '/images/refrigerator_magnets_lifestyle_1782460255084.jpg' },
-    { label: 'Gift Box', url: '/images/luxury_living_room_bg_1782458094193.jpg' }
+    { label: 'How to Use', url: '/images/banner_easy_4step_installation.webp' },
+    { label: 'On Fridge', url: '/images/refrigerator_magnets_lifestyle_1782460255084.webp' },
+    { label: 'Gift Box', url: '/images/luxury_living_room_bg_1782458094193.webp' }
   ],
   'rg-mandala': [
     { label: 'Frame Photo', url: '/images/return_gift_gold_mandala.svg' },
-    { label: 'How to Use', url: '/images/banner_easy_4step_installation.png' },
-    { label: 'On Fridge', url: '/images/refrigerator_magnets_lifestyle_1782460255084.jpg' },
-    { label: 'Gift Box', url: '/images/banner_premium_design_made_to_last.png' }
+    { label: 'How to Use', url: '/images/banner_easy_4step_installation.webp' },
+    { label: 'On Fridge', url: '/images/refrigerator_magnets_lifestyle_1782460255084.webp' },
+    { label: 'Gift Box', url: '/images/banner_premium_design_made_to_last.webp' }
   ]
 };
 
@@ -62,11 +62,11 @@ export default function ReturnGiftDetailPage({
   // Gallery images for active gift
   const gallery = RETURN_GIFT_GALLERIES[gift.id] || [
     { label: 'Front', url: gift.imageUrl },
-    { label: 'Pair', url: '/images/acrylic_magnets_hero_1782423101134.jpg' },
-    { label: 'Size', url: '/images/banner_easy_4step_installation.png' },
-    { label: 'Detail', url: '/images/banner_memory_deserves_place.png' },
-    { label: 'Gift', url: '/images/lifestyle_gallery_workspace_1779653492345.png' },
-    { label: 'Pack', url: '/images/clean_studio_bg_1782458110845.jpg' }
+    { label: 'Pair', url: '/images/acrylic_magnets_hero_1782423101134.webp' },
+    { label: 'Size', url: '/images/banner_easy_4step_installation.webp' },
+    { label: 'Detail', url: '/images/banner_memory_deserves_place.webp' },
+    { label: 'Gift', url: '/images/lifestyle_gallery_workspace_1779653492345.webp' },
+    { label: 'Pack', url: '/images/clean_studio_bg_1782458110845.webp' }
   ];
   const activeImage = gallery[activeImageIndex] || gallery[0];
 

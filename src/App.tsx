@@ -104,7 +104,7 @@ export default function App() {
           quantity: Math.max(1, parseInt(String(item.quantity)) || 1),
           price: item.price || 299,
           shapeName: item.shapeName || 'Custom Frame',
-          previewUrl: item.previewUrl || '/images/Landingprofile.png'
+          previewUrl: item.previewUrl || '/images/Landingprofile.webp'
         }));
       }
       return [];

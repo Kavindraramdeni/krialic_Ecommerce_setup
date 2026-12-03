@@ -9,15 +9,15 @@ interface HeroProps {
 
 const HERO_SLIDES = [
   {
-    imageUrl: '/images/banner_memory_deserves_place.png',
+    imageUrl: '/images/banner_memory_deserves_place.webp',
     label: 'Every Memory Deserves a Place'
   },
   {
-    imageUrl: '/images/banner_premium_design_made_to_last.png',
+    imageUrl: '/images/banner_premium_design_made_to_last.webp',
     label: 'Premium Design, Made to Last'
   },
   {
-    imageUrl: '/images/banner_easy_4step_installation.png',
+    imageUrl: '/images/banner_easy_4step_installation.webp',
     label: 'Easy 4-Step Installation'
   }
 ];
@@ -41,7 +41,7 @@ export default function Hero({ onScrollToCustomizer, onScrollToShapes, onOpenSty
       {/* Background soft ambient image & blur overlays */}
       <div 
         className="absolute inset-0 bg-cover bg-center opacity-30 pointer-events-none mix-blend-multiply"
-        style={{ backgroundImage: `url('/images/soft_abstract_bg_1782458126047.jpg')` }}
+        style={{ backgroundImage: `url('/images/soft_abstract_bg_1782458126047.webp')` }}
       />
       <div className="absolute top-1/4 -left-32 w-96 h-96 rounded-full bg-[#E8DCCF]/40 blur-3xl pointer-events-none" />
       <div className="absolute top-1/2 right-0 w-[30rem] h-[30rem] rounded-full bg-[#F3ECE4]/60 blur-3xl pointer-events-none" />

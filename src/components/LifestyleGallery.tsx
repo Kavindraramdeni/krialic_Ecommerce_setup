@@ -4,8 +4,8 @@ import { Camera, Eye, Heart, HelpCircle, LayoutGrid, ChevronDown } from 'lucide-
 import { motion, AnimatePresence } from 'motion/react';
 
 const REFRIGERATOR_IMAGES = [
-  '/images/hero_magnet_aesthetic_1779653460595.png',
-  '/images/refrigerator_magnets_lifestyle_1782460255084.jpg'
+  '/images/hero_magnet_aesthetic_1779653460595.webp',
+  '/images/refrigerator_magnets_lifestyle_1782460255084.webp'
 ];
 
 export default function LifestyleGallery() {

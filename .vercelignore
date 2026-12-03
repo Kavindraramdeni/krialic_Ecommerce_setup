@@ -1,0 +1,25 @@
+# Local workspace, agent, and dev artifacts
+.antigravity/
+.cursor/
+.user_uploaded/
+scratch/
+node_modules/
+dist/
+build/
+coverage/
+
+# Local databases, fallback customer uploads, and logs
+data/
+*.db
+*.sqlite
+*.sqlite-*
+*.log
+
+# Local environment files (secrets belong in Vercel Environment Variables)
+.env
+.env.*
+!.env.example
+
+# Tests and one-off scripts not needed for runtime
+tests/
+scripts/

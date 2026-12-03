@@ -1539,13 +1539,13 @@ export default function Customizer({
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="h-12 w-12 rounded-xl overflow-hidden bg-neutral-100 border border-neutral-200 shrink-0 relative shadow-2xs">
                         <img 
-                          src={photoUrl || activeShape.previewImage || '/images/Landingprofile.png'} 
+                          src={photoUrl || activeShape.previewImage || '/images/Landingprofile.webp'} 
                           alt={activeShape.name} 
                           className="h-full w-full object-cover"
                           style={{
                             transform: `scale(${photoScale}) translate(${photoPanX}px, ${photoPanY}px)`
                           }}
-                          onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/images/Landingprofile.png'; }}
+                          onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/images/Landingprofile.webp'; }}
                         />
                       </div>
                       <div className="min-w-0">

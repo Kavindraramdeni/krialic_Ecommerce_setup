@@ -422,10 +422,10 @@ Please guide me on how to send my photos to customize this design. Thank you!`;
                           />
                         </div>
                         <div className="bg-zinc-800 rounded-xs overflow-hidden relative">
-                          <img src="/images/couple_portrait_sample_1782458143228.jpg" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                          <img src="/images/couple_portrait_sample_1782458143228.webp" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                         </div>
                         <div className="bg-zinc-800 rounded-xs overflow-hidden relative">
-                          <img src="/images/scenic_landscape_sample_1782458156606.jpg" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                          <img src="/images/scenic_landscape_sample_1782458156606.webp" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                         </div>
                       </div>
                     ) : (

@@ -45,8 +45,8 @@ export default function StoreHome({
 
   // Full-screen Hero auto-transition (every 2 seconds) between Landing image & Statement Grande preview image
   const heroImages = [
-    { src: '/images/Landingprofile.png', alt: 'KRIA luxury acrylic magnetic photo frame' },
-    { src: SHAPE_SAMPLE_IMAGES.grande || '/images/acrylic_magnets_hero_1782423101134.jpg', alt: 'Statement Grande square and rectangle acrylic magnets' }
+    { src: '/images/Landingprofile.webp', alt: 'KRIA luxury acrylic magnetic photo frame' },
+    { src: SHAPE_SAMPLE_IMAGES.grande || '/images/acrylic_magnets_hero_1782423101134.webp', alt: 'Statement Grande square and rectangle acrylic magnets' }
   ];
   const [heroSlideIdx, setHeroSlideIdx] = useState(0);
   const [scrollY, setScrollY] = useState(0);
@@ -201,7 +201,7 @@ export default function StoreHome({
         <div
           className="absolute inset-0 bg-cover bg-center opacity-25 pointer-events-none will-change-transform transition-transform duration-300 ease-out"
           style={{
-            backgroundImage: `url('/images/soft_abstract_bg_1782458126047.jpg')`,
+            backgroundImage: `url('/images/soft_abstract_bg_1782458126047.webp')`,
             transform: `translate3d(0, ${Math.max(-40, Math.min(40, (scrollY - 500) * 0.07))}px, 0) scale(1.12)`
           }}
         />
@@ -260,7 +260,7 @@ export default function StoreHome({
                 className="relative aspect-[4/5] rounded-xl sm:rounded-2xl overflow-hidden bg-[#FAF6F0] mb-2.5 sm:mb-3.5 cursor-pointer"
               >
                 <img
-                  src={SHAPE_SAMPLE_IMAGES[shape.id] || '/images/Landingprofile.png'}
+                  src={SHAPE_SAMPLE_IMAGES[shape.id] || '/images/Landingprofile.webp'}
                   alt={shape.name}
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
@@ -330,7 +330,7 @@ export default function StoreHome({
           <div
             className="absolute inset-0 bg-cover bg-center opacity-20 pointer-events-none will-change-transform transition-transform duration-300 ease-out"
             style={{
-              backgroundImage: `url('/images/clean_studio_bg_1782458110845.jpg')`,
+              backgroundImage: `url('/images/clean_studio_bg_1782458110845.webp')`,
               transform: `translate3d(0, ${Math.max(-35, Math.min(35, (scrollY - 1200) * 0.06))}px, 0) scale(1.12)`
             }}
           />
@@ -454,7 +454,7 @@ export default function StoreHome({
         <div
           className="absolute inset-0 bg-cover bg-center opacity-15 pointer-events-none will-change-transform transition-transform duration-300 ease-out"
           style={{
-            backgroundImage: `url('/images/luxury_living_room_bg_1782458094193.jpg')`,
+            backgroundImage: `url('/images/luxury_living_room_bg_1782458094193.webp')`,
             transform: `translate3d(0, ${Math.max(-35, Math.min(35, (scrollY - 1800) * 0.06))}px, 0) scale(1.12)`
           }}
         />

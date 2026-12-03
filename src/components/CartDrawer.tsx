@@ -203,10 +203,10 @@ export default function CartDrawer({
                     {/* Item Thumbnail */}
                     <div className="h-16 w-16 rounded-xl overflow-hidden bg-neutral-200 shrink-0 border border-neutral-200/80 shadow-xs relative">
                       <img 
-                        src={item.previewUrl || '/images/Landingprofile.png'} 
+                        src={item.previewUrl || '/images/Landingprofile.webp'} 
                         alt={item.shapeName} 
                         className="h-full w-full object-cover"
-                        onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/images/Landingprofile.png'; }}
+                        onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/images/Landingprofile.webp'; }}
                       />
                     </div>
 

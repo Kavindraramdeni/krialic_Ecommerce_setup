@@ -33,7 +33,7 @@ const WHOLESALE_SHAPES: WholesaleShape[] = [
     id: 'love',
     name: 'Sculpted Heart',
     code: 'HRT-ACR',
-    image: '/images/shape_heart_magnet_1780939430998.png',
+    image: '/images/shape_heart_magnet_1780939430998.webp',
     description: 'Sculpted romantic contour, 3mm optical-grade cast acrylic with polished beveled edge & neodymium magnetic backing.',
     sizes: [
       { label: '2 × 2"', dimensions: '2 × 2 inch', retailPrice: 199 },
@@ -45,7 +45,7 @@ const WHOLESALE_SHAPES: WholesaleShape[] = [
     id: 'circle',
     name: 'Minimal Circle',
     code: 'RND-ACR',
-    image: '/images/shape_circle_magnet_1780939399489.png',
+    image: '/images/shape_circle_magnet_1780939399489.webp',
     description: 'Diamond laser-cut circular silhouette, high-clarity 300 DPI UV pigment print and scratch-resistant gloss finish.',
     sizes: [
       { label: '2 × 2"', dimensions: '2 × 2 inch', retailPrice: 199 },
@@ -57,7 +57,7 @@ const WHOLESALE_SHAPES: WholesaleShape[] = [
     id: 'polaroid',
     name: 'Classic Polaroid',
     code: 'PLR-ACR',
-    image: '/images/shape_polaroid_magnet_1780939416510.png',
+    image: '/images/shape_polaroid_magnet_1780939416510.webp',
     description: 'Timeless instant-photo frame with bottom caption margin, cast acrylic sandwich, and dual neodymium magnets.',
     sizes: [
       { label: '2 × 3"', dimensions: '2 × 3 inch', retailPrice: 229 },
@@ -68,7 +68,7 @@ const WHOLESALE_SHAPES: WholesaleShape[] = [
     id: 'grande',
     name: 'Statement Grande',
     code: 'GRD-ACR',
-    image: '/images/scenic_landscape_sample_1782458156606.jpg',
+    image: '/images/scenic_landscape_sample_1782458156606.webp',
     description: 'Oversized 4 × 6 inch centerpiece acrylic photo plaque backed by 4 heavy-duty neodymium magnets.',
     sizes: [
       { label: '4 × 6"', dimensions: '4 × 6 inch', retailPrice: 349 },

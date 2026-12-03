@@ -784,7 +784,7 @@ function validateCart(cart: any[]) {
       item.quantity = 1;
     }
     if (!item.previewUrl || typeof item.previewUrl !== "string") {
-      item.previewUrl = "/images/Landingprofile.png";
+      item.previewUrl = "/images/Landingprofile.webp";
     }
 
     // Phase 5: Normalize and enforce versioned CropSpecification on every cart line item
@@ -3289,7 +3289,7 @@ app.delete("/api/admin/customers/:identifier/photos", requireAdmin, async (req, 
               console.warn("Storage deletion warning:", delErr);
             }
           }
-          item.previewUrl = "/images/Landingprofile.png";
+          item.previewUrl = "/images/Landingprofile.webp";
           item.originalUrl = null;
           item.objectKey = null;
         }
@@ -3635,7 +3635,7 @@ const DEFAULT_REVIEWS = [
     location: "Hyderabad, Telangana", 
     rating: 5, 
     comment: "Ordered 5 arch magnets for our fridge. Print quality is super clear and shiny! The magnetic grip is strong, doesn't slide down at all when opening the door. Received in 2 days in HYD. Really happy!", 
-    photoUrl: "/images/shape_arch_magnet_1779653475722.png" 
+    photoUrl: "/images/shape_arch_magnet_1779653475722.webp" 
   },
   { 
     id: "rev-2", 
@@ -3643,7 +3643,7 @@ const DEFAULT_REVIEWS = [
     location: "Mumbai, Maharashtra", 
     rating: 5, 
     comment: "Got these heart and polaroid shapes for my wife's birthday. Acrylic finish looks premium like glass, not cheap plastic. Customized text came out exactly how I typed it. Loved it!", 
-    photoUrl: "/images/shape_polaroid_magnet_1780939416510.png" 
+    photoUrl: "/images/shape_polaroid_magnet_1780939416510.webp" 
   },
   { 
     id: "rev-3", 
@@ -3651,7 +3651,7 @@ const DEFAULT_REVIEWS = [
     location: "Bengaluru, Karnataka", 
     rating: 5, 
     comment: "Was worried if photo would get blurry, but printing quality is crisp and 4mm thickness feels solid in hand. Packing was very safe with bubble wrap. Will order again for gifting!", 
-    photoUrl: "/images/shape_heart_magnet_1780939430998.png" 
+    photoUrl: "/images/shape_heart_magnet_1780939430998.webp" 
   }
 ];
 

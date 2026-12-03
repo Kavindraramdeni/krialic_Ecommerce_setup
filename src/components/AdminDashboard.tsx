@@ -347,12 +347,12 @@ function ShapedPhotoCanvasPrint({
 }
 
 function getSafePhotoUrl(url: string | null | undefined): string {
-  if (!url || typeof url !== 'string') return '/images/Landingprofile.png';
+  if (!url || typeof url !== 'string') return '/images/Landingprofile.webp';
   if (url.includes('/stored-assets/')) {
     return url.replace(/^https?:\/\/[^/]+/, '');
   }
   if (url.includes('localhost:') || url.includes('127.0.0.1:')) {
-    return '/images/Landingprofile.png';
+    return '/images/Landingprofile.webp';
   }
   return url;
 }
@@ -2607,7 +2607,7 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                                       src={getSafePhotoUrl(firstItem.previewUrl || firstItem.originalUrl)} 
                                       alt="Item preview" 
                                       className="w-full h-full object-cover" 
-                                      onError={(e) => { e.currentTarget.src = '/images/Landingprofile.png'; }}
+                                      onError={(e) => { e.currentTarget.src = '/images/Landingprofile.webp'; }}
                                     />
                                   ) : (
                                     <div className="w-full h-full flex items-center justify-center text-neutral-300">
@@ -2821,7 +2821,7 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                                 <img 
                                   src={getSafePhotoUrl(firstItem.previewUrl || firstItem.originalUrl)} 
                                   alt="Item" 
-                                  onError={(e) => { e.currentTarget.src = '/images/Landingprofile.png'; }}
+                                  onError={(e) => { e.currentTarget.src = '/images/Landingprofile.webp'; }}
                                   className="w-14 h-14 object-cover rounded-lg border border-slate-200 shrink-0"
                                 />
                                 <div className="flex-1 min-w-0 space-y-1">
@@ -3212,7 +3212,7 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                       const discountPct = orig > product.price ? Math.round(((orig - product.price) / orig) * 100) : 0;
                       const isBogo = Boolean(product.isTrending || product.is_trending);
                       const isOutOfStock = product.stock === 0 || product.stock === '0';
-                      const previewImg = SHAPE_SAMPLE_IMAGES[product.id] || product.imageUrl || product.image_url || '/images/Landingprofile.png';
+                      const previewImg = SHAPE_SAMPLE_IMAGES[product.id] || product.imageUrl || product.image_url || '/images/Landingprofile.webp';
 
                       return (
                         <div
@@ -3226,7 +3226,7 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                                 src={previewImg}
                                 alt={product.name}
                                 className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                                onError={(e) => { e.currentTarget.src = '/images/Landingprofile.png'; }}
+                                onError={(e) => { e.currentTarget.src = '/images/Landingprofile.webp'; }}
                               />
                               
                               {/* Stock status pill */}
@@ -3711,7 +3711,7 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                                 if (safeOrig && e.currentTarget.src !== safeOrig) {
                                   e.currentTarget.src = safeOrig;
                                 } else {
-                                  e.currentTarget.src = '/images/Landingprofile.png';
+                                  e.currentTarget.src = '/images/Landingprofile.webp';
                                 }
                               }}
                               className="w-full h-full object-cover"

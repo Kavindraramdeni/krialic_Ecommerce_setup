@@ -136,21 +136,21 @@ export const PRESET_PHOTOS = [
     id: 'couple',
     name: 'Eternal Bonds',
     category: 'Couples',
-    url: '/images/couple_portrait_sample_1782458143228.jpg',
+    url: '/images/couple_portrait_sample_1782458143228.webp',
     tagline: 'Romantic sunset capture'
   },
   {
     id: 'landscape',
     name: 'Scenic Horizon',
     category: 'Travel',
-    url: '/images/scenic_landscape_sample_1782458156606.jpg',
+    url: '/images/scenic_landscape_sample_1782458156606.webp',
     tagline: 'Mountain peaks panorama'
   },
   {
     id: 'architectural',
     name: 'Modern Atelier',
     category: 'Artistic',
-    url: '/images/architectural_detail_sample_1782458171090.jpg',
+    url: '/images/architectural_detail_sample_1782458171090.webp',
     tagline: 'Minimalist shadow & light'
   }
 ];
@@ -179,19 +179,19 @@ export const LIFESTYLE_GALLERY: LifestyleItem[] = [
     id: 1,
     title: 'Modern Minimalist Fridge Wall',
     category: 'Home Interior',
-    imageUrl: '/images/lifestyle_gallery_workspace_1779653492345.png'
+    imageUrl: '/images/lifestyle_gallery_workspace_1779653492345.webp'
   },
   {
     id: 2,
     title: 'Custom Pet Acrylic Keepsakes',
     category: 'Pet Decor',
-    imageUrl: '/images/shape_arch_magnet_1779653475722.png'
+    imageUrl: '/images/shape_arch_magnet_1779653475722.webp'
   },
   {
     id: 3,
     title: 'Wedding Favor Collection',
     category: 'Memories',
-    imageUrl: '/images/couple_portrait_sample_1782458143228.jpg'
+    imageUrl: '/images/couple_portrait_sample_1782458143228.webp'
   }
 ];
 

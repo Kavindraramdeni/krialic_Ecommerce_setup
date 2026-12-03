@@ -20,28 +20,28 @@ interface FrameStudioProps {
 // 4 Visual Showcase Galleries (Frame Photo, Direction to Use, On Fridge, Gift Box)
 const SHAPE_GALLERIES: Record<string, { label: string; url: string }[]> = {
   love: [
-    { label: 'Frame Photo', url: '/images/shape_heart_wedding_couple.png' },
-    { label: 'How to Use', url: '/images/banner_easy_4step_installation.png' },
-    { label: 'On Fridge', url: '/images/refrigerator_magnets_lifestyle_1782460255084.jpg' },
-    { label: 'Gift Box', url: '/images/banner_memory_deserves_place.png' }
+    { label: 'Frame Photo', url: '/images/shape_heart_wedding_couple.webp' },
+    { label: 'How to Use', url: '/images/banner_easy_4step_installation.webp' },
+    { label: 'On Fridge', url: '/images/refrigerator_magnets_lifestyle_1782460255084.webp' },
+    { label: 'Gift Box', url: '/images/banner_memory_deserves_place.webp' }
   ],
   circle: [
-    { label: 'Frame Photo', url: '/images/shape_circle_family_dog.jpg' },
-    { label: 'How to Use', url: '/images/banner_easy_4step_installation.png' },
-    { label: 'On Fridge', url: '/images/refrigerator_magnets_lifestyle_1782460255084.jpg' },
-    { label: 'Gift Box', url: '/images/banner_perfect_for_magnetic_surfaces.png' }
+    { label: 'Frame Photo', url: '/images/shape_circle_family_dog.webp' },
+    { label: 'How to Use', url: '/images/banner_easy_4step_installation.webp' },
+    { label: 'On Fridge', url: '/images/refrigerator_magnets_lifestyle_1782460255084.webp' },
+    { label: 'Gift Box', url: '/images/banner_perfect_for_magnetic_surfaces.webp' }
   ],
   polaroid: [
-    { label: 'Frame Photo', url: '/images/shape_polaroid_magnet_1780939416510.png' },
-    { label: 'How to Use', url: '/images/banner_easy_4step_installation.png' },
-    { label: 'On Fridge', url: '/images/refrigerator_magnets_lifestyle_1782460255084.jpg' },
-    { label: 'Gift Box', url: '/images/lifestyle_gallery_workspace_1779653492345.png' }
+    { label: 'Frame Photo', url: '/images/shape_polaroid_magnet_1780939416510.webp' },
+    { label: 'How to Use', url: '/images/banner_easy_4step_installation.webp' },
+    { label: 'On Fridge', url: '/images/refrigerator_magnets_lifestyle_1782460255084.webp' },
+    { label: 'Gift Box', url: '/images/lifestyle_gallery_workspace_1779653492345.webp' }
   ],
   grande: [
-    { label: 'Frame Photo', url: '/images/acrylic_magnets_hero_1782423101134.jpg' },
-    { label: 'How to Use', url: '/images/banner_easy_4step_installation.png' },
-    { label: 'On Fridge', url: '/images/refrigerator_magnets_lifestyle_1782460255084.jpg' },
-    { label: 'Gift Box', url: '/images/banner_premium_design_made_to_last.png' }
+    { label: 'Frame Photo', url: '/images/acrylic_magnets_hero_1782423101134.webp' },
+    { label: 'How to Use', url: '/images/banner_easy_4step_installation.webp' },
+    { label: 'On Fridge', url: '/images/refrigerator_magnets_lifestyle_1782460255084.webp' },
+    { label: 'Gift Box', url: '/images/banner_premium_design_made_to_last.webp' }
   ]
 };
 
