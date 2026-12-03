@@ -399,7 +399,7 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
   // Search & Filtering State
   const [searchQuery, setSearchQuery] = useState('');
   const [orderFilter, setOrderFilter] = useState<'All' | 'Pending' | 'Production' | 'Quality Check' | 'Packed' | 'Shipped' | 'Exceptions'>('All');
-  const [productionStageTab, setProductionStageTab] = useState<'print' | 'packed'>('print');
+  const [productionStageTab, setProductionStageTab] = useState<'print' | 'shipment' | 'delivery'>('print');
   const [logisticsFilter, setLogisticsFilter] = useState<'all' | 'needs_shipment' | 'needs_pickup' | 'in_transit'>('all');
 
   // Bulk Selection State
@@ -771,7 +771,7 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
   };
 
   // Direct A6 (105mm x 148mm) GST Tax Invoice PDF for compact parcel inclusion
-  const handleDownloadTaxInvoiceA6PDF = (order: any) => {
+  const handleDownloadTaxInvoiceA6PDF = (order: any, mode: 'print' | 'download' = 'print') => {
     try {
       const doc = new jsPDF({
         orientation: 'portrait',
@@ -901,7 +901,13 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
       doc.setFontSize(5.8);
       doc.text('Computer generated A6 GST Tax Invoice · Inclusive of 18% GST', 52.5, 141, { align: 'center' });
 
-      doc.save(`${invNo}_A6.pdf`);
+      if (mode === 'print') {
+        doc.autoPrint();
+        const blobUrl = doc.output('bloburl');
+        window.open(blobUrl, '_blank');
+      } else {
+        doc.save(`${invNo}_A6.pdf`);
+      }
     } catch (err: any) {
       alert('Failed to generate A6 Tax Invoice PDF: ' + err.message);
     }
@@ -2711,20 +2717,29 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
           {activeNav === 'production' && (
             <div className="space-y-4">
               
-              {/* Pipeline Stage Header Tabs (2 Clean Warehouse Stages) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              {/* Pipeline Stage Header Tabs (3 Blue-Themed Workflow Stages) */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
                 {[
                   {
                     id: 'print',
                     label: '1. Print Queue',
-                    subtitle: 'Paid orders waiting for photo print, A6 invoice & packing',
+                    subtitle: 'Print adjusted photo & A6 invoice · Pack in protective cover & box',
                     count: orders.filter(o => ['Paid', 'Payment Verified', 'Processing', 'Production', 'Quality Check'].includes(o.status)).length
                   },
                   {
-                    id: 'packed',
-                    label: '2. Packed & Ready for Dispatch',
-                    subtitle: 'Invoice inside box · Create Shiprocket shipment & AWB label outside',
+                    id: 'shipment',
+                    label: '2. Shipment & AWB',
+                    subtitle: 'Create shipment, print AWB label (outside box) & schedule pickup',
                     count: orders.filter(o => o.status === 'Packed').length
+                  },
+                  {
+                    id: 'delivery',
+                    label: '3. Delivery Status',
+                    subtitle: 'Pickup scheduled → Shipped → Out for Delivery → Delivered (POD)',
+                    count: orders.filter(o =>
+                      ['Shipped', 'Out for Delivery', 'Delivered'].includes(o.status) ||
+                      (o.status === 'Packed' && (o.history || []).some((h: any) => String(h.note || '').toLowerCase().includes('pickup')))
+                    ).length
                   }
                 ].map((st) => (
                   <button
@@ -2732,15 +2747,15 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                     onClick={() => setProductionStageTab(st.id as any)}
                     className={`p-4 rounded-2xl text-left border transition-all cursor-pointer ${
                       productionStageTab === st.id 
-                        ? 'bg-neutral-900 text-white border-neutral-900 shadow-sm' 
-                        : 'bg-white text-neutral-700 border-neutral-200 hover:border-neutral-300'
+                        ? 'bg-[#2C7BE5] text-white border-[#2C7BE5] shadow-md' 
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-blue-300'
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <div className="text-[11px] uppercase font-semibold tracking-wider opacity-80">{st.label}</div>
+                      <div className="text-[11px] uppercase font-bold tracking-wider">{st.label}</div>
                       <div className="text-lg font-bold tabular-nums">{st.count} orders</div>
                     </div>
-                    <div className={`text-[11px] mt-1 ${productionStageTab === st.id ? 'text-neutral-300' : 'text-neutral-500'}`}>
+                    <div className={`text-[11px] mt-1 ${productionStageTab === st.id ? 'text-blue-100' : 'text-slate-500'}`}>
                       {st.subtitle}
                     </div>
                   </button>
@@ -2748,18 +2763,18 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
               </div>
 
               {/* Stage Specific Queue Grid */}
-              <div className="bg-white border border-neutral-200 rounded-3xl p-6 shadow-2xs space-y-4">
-                <div className="flex items-center justify-between border-b border-neutral-200 pb-3">
+              <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-2xs space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-200 pb-3">
                   <div>
-                    <h3 className="font-sans text-lg font-bold tracking-tight text-neutral-900">
-                      {productionStageTab === 'print'
-                        ? '1. Print Queue — Paid Orders Waiting for Processing'
-                        : '2. Packed & Ready — Create Shiprocket Shipment & AWB Label'}
+                    <h3 className="font-sans text-lg font-bold tracking-tight text-slate-900">
+                      {productionStageTab === 'print' && '1. Print Queue — Paid Orders Awaiting Production'}
+                      {productionStageTab === 'shipment' && '2. Shipment & AWB — Create Shipment, Print AWB & Schedule Pickup'}
+                      {productionStageTab === 'delivery' && '3. Delivery Status — Live Courier & POD Tracking'}
                     </h3>
-                    <p className="text-xs text-neutral-500 mt-0.5 font-medium">
-                      {productionStageTab === 'print'
-                        ? 'Orders appear automatically after verified payment. Print adjusted photo & A6 GST invoice before packing.'
-                        : 'GST invoice goes inside the box. Generate Shiprocket AWB & paste AWB label outside.'}
+                    <p className="text-xs text-slate-500 mt-0.5 font-medium">
+                      {productionStageTab === 'print' && 'Print adjusted photo + A6 GST invoice → place frame in protective cover + invoice inside box → click Packed in Box.'}
+                      {productionStageTab === 'shipment' && 'Create Shiprocket shipment to get Courier & AWB, print AWB label for outside the box, then schedule pickup.'}
+                      {productionStageTab === 'delivery' && 'Tracks Pickup Scheduled → Shipped → Out for Delivery → Delivered with POD.'}
                     </p>
                   </div>
                 </div>
@@ -2770,111 +2785,200 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                       if (productionStageTab === 'print') {
                         return ['Paid', 'Payment Verified', 'Processing', 'Production', 'Quality Check'].includes(o.status);
                       }
-                      if (productionStageTab === 'packed') return o.status === 'Packed';
+                      if (productionStageTab === 'shipment') {
+                        return o.status === 'Packed';
+                      }
+                      if (productionStageTab === 'delivery') {
+                        return ['Shipped', 'Out for Delivery', 'Delivered'].includes(o.status) ||
+                          (o.status === 'Packed' && (o.history || []).some((h: any) => String(h.note || '').toLowerCase().includes('pickup')));
+                      }
                       return false;
                     })
                     .map((order) => {
                       const firstItem = (order.cart || [])[0] || {};
                       const hasPhoto = Boolean(firstItem.previewUrl || firstItem.originalUrl);
+                      const hasAwb = Boolean(order.trackingNumber && order.trackingNumber !== 'UNASSIGNED');
+                      const hasLabel = Boolean(order.shiprocketLabelUrl);
+                      const isPickupScheduled = (order.history || []).some((h: any) => String(h.note || '').toLowerCase().includes('pickup'));
+                      const parcelWeightG = (order.cart || []).reduce((sum: number, it: any) => sum + 150 * (Number(it.quantity) || 1), 0) || 150;
+
                       return (
-                        <div key={order.id} className="border border-neutral-200 rounded-2xl p-4 bg-[#FAF8F5]/50 hover:bg-white transition-all space-y-3">
+                        <div key={order.id} className="border border-slate-200 rounded-2xl p-4 bg-slate-50/50 hover:bg-white transition-all space-y-3">
                           <div className="flex items-start justify-between">
                             <div>
-                              <span className="font-mono font-bold text-neutral-900 text-sm">#{order.id}</span>
-                              <div className="text-[11px] text-neutral-500 font-medium">{order.shippingDetails?.fullName}</div>
+                              <span className="font-mono font-bold text-slate-900 text-sm">#{order.id}</span>
+                              <div className="text-[11px] text-slate-500 font-medium">{order.shippingDetails?.fullName}</div>
                             </div>
                             <span className={`px-2 py-0.5 rounded-full text-[10px] border font-semibold ${getStatusBadge(order.status)}`}>
                               {order.status}
                             </span>
                           </div>
 
-                          <div className="flex gap-3 items-center bg-white p-2.5 rounded-xl border border-neutral-200">
-                            <img 
-                              src={getSafePhotoUrl(firstItem.previewUrl || firstItem.originalUrl)} 
-                              alt="Item" 
-                              onError={(e) => { e.currentTarget.src = '/images/Landingprofile.png'; }}
-                              className="w-14 h-14 object-cover rounded-lg border border-neutral-200 shrink-0"
-                            />
-                            <div className="flex-1 min-w-0 space-y-1">
-                              <div className="font-semibold truncate text-neutral-800">{firstItem.shapeName || 'Acrylic Magnet'}</div>
-                              <div className="text-[11px] text-neutral-500">
-                                {(order.cart || []).length} frame(s) · {firstItem.selectedSize || firstItem.shapeId}
-                              </div>
-                              <div className="flex flex-wrap gap-1">
-                                <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-full border ${
-                                  hasPhoto ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'
-                                }`}>
-                                  {hasPhoto ? '✓ Customer photo' : 'Missing photo'}
-                                </span>
-                                <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                  ✓ Adjusted print ready
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-
+                          {/* 1. PRINT QUEUE CARD */}
                           {productionStageTab === 'print' && (
-                            <div className="space-y-2 pt-1">
-                              <div className="grid grid-cols-2 gap-1.5">
-                                <button
-                                  onClick={() => handlePrintSingleItemPhoto(firstItem, order.id, 0, 'adjusted')}
-                                  className="py-1.5 px-2 bg-neutral-900 hover:bg-black text-white text-[11px] font-semibold rounded-lg flex items-center justify-center gap-1 transition cursor-pointer"
-                                >
-                                  <Printer className="h-3 w-3" />
-                                  <span>Print Adjusted</span>
-                                </button>
-                                <button
-                                  onClick={() => handleDownloadAdjustedPhoto(order.id, 0, firstItem)}
-                                  className="py-1.5 px-2 bg-white hover:bg-neutral-100 text-neutral-800 border border-neutral-300 text-[11px] font-semibold rounded-lg flex items-center justify-center gap-1 transition cursor-pointer"
-                                >
-                                  <Download className="h-3 w-3" />
-                                  <span>Download</span>
-                                </button>
+                            <>
+                              <div className="flex gap-3 items-center bg-white p-2.5 rounded-xl border border-slate-200">
+                                <img 
+                                  src={getSafePhotoUrl(firstItem.previewUrl || firstItem.originalUrl)} 
+                                  alt="Item" 
+                                  onError={(e) => { e.currentTarget.src = '/images/Landingprofile.png'; }}
+                                  className="w-14 h-14 object-cover rounded-lg border border-slate-200 shrink-0"
+                                />
+                                <div className="flex-1 min-w-0 space-y-1">
+                                  <div className="font-semibold truncate text-slate-800">{firstItem.shapeName || 'Acrylic Magnet'}</div>
+                                  <div className="text-[11px] text-slate-500">
+                                    {(order.cart || []).length} frame(s) · {firstItem.selectedSize || firstItem.shapeId}
+                                  </div>
+                                  <div className="flex flex-wrap gap-1">
+                                    <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-full border ${
+                                      hasPhoto ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'
+                                    }`}>
+                                      {hasPhoto ? '✓ Customer photo' : 'Missing photo'}
+                                    </span>
+                                    <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                                      ✓ Adjusted print ready
+                                    </span>
+                                  </div>
+                                </div>
                               </div>
-                              <div className="grid grid-cols-2 gap-1.5">
-                                <button
-                                  onClick={() => handleDownloadTaxInvoiceA6PDF(order)}
-                                  className="py-1.5 px-2 bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-200 text-[11px] font-semibold rounded-lg flex items-center justify-center gap-1 transition cursor-pointer"
-                                >
-                                  <FileText className="h-3 w-3 text-amber-700" />
-                                  <span>GST Invoice (A6)</span>
-                                </button>
+
+                              <div className="space-y-2 pt-1">
+                                <div className="grid grid-cols-2 gap-1.5">
+                                  <button
+                                    onClick={() => handlePrintSingleItemPhoto(firstItem, order.id, 0, 'adjusted')}
+                                    className="py-2 px-2 bg-[#2C7BE5] hover:bg-[#1E68D0] text-white text-[11px] font-semibold rounded-lg flex items-center justify-center gap-1 transition cursor-pointer shadow-2xs"
+                                  >
+                                    <Printer className="h-3 w-3" />
+                                    <span>Print Adjusted</span>
+                                  </button>
+                                  <button
+                                    onClick={() => handleDownloadTaxInvoiceA6PDF(order, 'print')}
+                                    className="py-2 px-2 bg-blue-50 hover:bg-blue-100 text-[#1E68D0] border border-blue-200 text-[11px] font-semibold rounded-lg flex items-center justify-center gap-1 transition cursor-pointer"
+                                  >
+                                    <FileText className="h-3 w-3" />
+                                    <span>Print Invoice (A6)</span>
+                                  </button>
+                                </div>
                                 <button
                                   onClick={async () => {
                                     for (let i = 0; i < (order.cart || []).length; i++) {
                                       await handleUpdateItemStatus(order.id, i, 'packed');
                                     }
-                                    await handleUpdateStatus(order.id, 'Packed', 'Order confirmed packed by warehouse.');
+                                    await handleUpdateStatus(order.id, 'Packed', 'Packed in box with protective cover & A6 invoice.');
                                   }}
-                                  className="py-1.5 px-2 bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-semibold rounded-lg transition cursor-pointer"
+                                  className="w-full py-2 px-2 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold rounded-lg transition cursor-pointer shadow-2xs"
                                 >
-                                  Mark as Packed ✓
+                                  Packed in Box ✓ (Move to Shipment &amp; AWB)
                                 </button>
                               </div>
-                            </div>
+                            </>
                           )}
 
-                          {productionStageTab === 'packed' && (
-                            <div className="pt-1 space-y-1.5">
-                              <button
-                                onClick={() => handleSyncShiprocket(order.id)}
-                                className="w-full py-2 bg-[#2C7BE5] hover:bg-[#1E68D0] text-white text-[11px] font-semibold rounded-xl transition cursor-pointer"
-                              >
-                                {order.trackingNumber && order.trackingNumber !== 'UNASSIGNED'
-                                  ? `AWB: ${order.trackingNumber} · Sync`
-                                  : 'Create Shiprocket Shipment & AWB →'}
-                              </button>
-                              <button
-                                onClick={() => handleGeneratePDFLabel(order)}
-                                disabled={!order.shiprocketLabelUrl}
-                                className={`w-full py-1.5 text-[11px] font-semibold rounded-xl border transition ${
-                                  order.shiprocketLabelUrl
-                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100 cursor-pointer'
-                                    : 'bg-neutral-50 text-neutral-400 border-neutral-200 cursor-not-allowed'
-                                }`}
-                              >
-                                {order.shiprocketLabelUrl ? 'Download AWB Label (Outside Box)' : 'AWB Label Pending'}
-                              </button>
+                          {/* 2. SHIPMENT & AWB CARD */}
+                          {productionStageTab === 'shipment' && (
+                            <>
+                              <div className="bg-white p-3 rounded-xl border border-slate-200 space-y-1.5 text-[11px]">
+                                <div className="text-slate-700 font-medium">
+                                  {order.shippingDetails?.address}
+                                </div>
+                                <div className="text-slate-600">
+                                  {order.shippingDetails?.city}, {order.shippingDetails?.state} - <strong className="font-mono">{order.shippingDetails?.pincode}</strong>
+                                </div>
+                                <div className="text-slate-600 font-mono">
+                                  Phone: <strong>{order.shippingDetails?.phone}</strong>
+                                </div>
+                                <div className="pt-1 border-t border-slate-100 flex justify-between text-slate-500">
+                                  <span>Parcel: 15 × 15 × 5 cm</span>
+                                  <span className="font-mono font-semibold text-slate-700">{parcelWeightG}g</span>
+                                </div>
+                                {hasAwb && (
+                                  <div className="pt-1 border-t border-slate-100 space-y-0.5">
+                                    <div className="flex justify-between">
+                                      <span className="text-slate-500">Courier:</span>
+                                      <strong className="text-slate-900">{order.courierName || 'Shiprocket'}</strong>
+                                    </div>
+                                    <div className="flex justify-between">
+                                      <span className="text-slate-500">AWB:</span>
+                                      <strong className="font-mono text-emerald-700">{order.trackingNumber}</strong>
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+
+                              {/* 3 Buttons: Create | Print AWB | Pickup */}
+                              <div className="grid grid-cols-3 gap-1.5 pt-1">
+                                <button
+                                  onClick={() => handleSyncShiprocket(order.id)}
+                                  className={`py-2 px-2 text-[11px] font-semibold rounded-lg transition cursor-pointer ${
+                                    hasAwb
+                                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
+                                      : 'bg-[#2C7BE5] hover:bg-[#1E68D0] text-white shadow-2xs'
+                                  }`}
+                                >
+                                  {hasAwb ? '✓ Created' : 'Create'}
+                                </button>
+                                <button
+                                  onClick={() => handleGeneratePDFLabel(order)}
+                                  disabled={!hasLabel}
+                                  className={`py-2 px-2 text-[11px] font-semibold rounded-lg border transition ${
+                                    hasLabel
+                                      ? 'bg-[#2C7BE5] hover:bg-[#1E68D0] text-white border-[#2C7BE5] cursor-pointer shadow-2xs'
+                                      : 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
+                                  }`}
+                                >
+                                  Print AWB
+                                </button>
+                                <button
+                                  onClick={() => handleScheduleCourierPickup(order.id)}
+                                  disabled={!hasAwb}
+                                  className={`py-2 px-2 text-[11px] font-semibold rounded-lg border transition ${
+                                    isPickupScheduled
+                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 cursor-pointer'
+                                      : hasAwb
+                                      ? 'bg-blue-50 hover:bg-blue-100 text-[#1E68D0] border-blue-200 cursor-pointer'
+                                      : 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
+                                  }`}
+                                >
+                                  {isPickupScheduled ? '✓ Pickup' : 'Pickup'}
+                                </button>
+                              </div>
+                            </>
+                          )}
+
+                          {/* 3. DELIVERY STATUS CARD */}
+                          {productionStageTab === 'delivery' && (
+                            <div className="bg-white p-3 rounded-xl border border-slate-200 space-y-2 text-[11px]">
+                              <div className="flex justify-between">
+                                <span className="text-slate-500">Courier / AWB:</span>
+                                <strong className="font-mono text-slate-900">{order.courierName || 'Shiprocket'} · {order.trackingNumber || 'Pending'}</strong>
+                              </div>
+                              <div className="space-y-1 pt-1 border-t border-slate-100">
+                                {[
+                                  { label: '1. Schedule Pickup', done: isPickupScheduled || ['Shipped', 'Out for Delivery', 'Delivered'].includes(order.status) },
+                                  { label: '2. Shipped (Pickup Confirmed)', done: ['Shipped', 'Out for Delivery', 'Delivered'].includes(order.status) },
+                                  { label: '3. Out for Delivery', done: ['Out for Delivery', 'Delivered'].includes(order.status) },
+                                  { label: '4. Delivered', done: order.status === 'Delivered' }
+                                ].map((step) => (
+                                  <div key={step.label} className="flex items-center justify-between">
+                                    <span className={step.done ? 'text-slate-900 font-semibold' : 'text-slate-400'}>{step.label}</span>
+                                    <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                                      step.done ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-400'
+                                    }`}>
+                                      {step.done ? 'DONE' : 'WAITING'}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                              {order.deliveryProofUrl && (
+                                <a
+                                  href={order.deliveryProofUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="block text-center py-1.5 rounded-lg bg-blue-50 text-[#1E68D0] font-semibold hover:bg-blue-100 transition"
+                                >
+                                  View Proof of Delivery (POD) →
+                                </a>
+                              )}
                             </div>
                           )}
                         </div>
@@ -3650,7 +3754,7 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                         <div className="grid grid-cols-2 gap-2">
                           <button
                             onClick={() => handlePrintSingleItemPhoto(item, selectedOrder.id, idx, 'adjusted')}
-                            className="py-2 px-3 bg-slate-900 hover:bg-black text-white text-xs font-semibold rounded-full transition cursor-pointer"
+                            className="py-2 px-3 bg-[#2C7BE5] hover:bg-[#1E68D0] text-white text-xs font-semibold rounded-full transition cursor-pointer"
                           >
                             Print adjusted
                           </button>
