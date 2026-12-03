@@ -3135,7 +3135,10 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
           {/* ════ VIEW 8: PRODUCTS CATALOG & PRICING ════════════════════════════ */}
           {activeNav === 'products' && (() => {
             const isGiftItem = (p: any) => p.id?.startsWith('rg-') || ['Ganesha', 'Teddy', 'Wedding', 'Mandala'].some(g => p.name?.includes(g));
-            const isFrameItem = (p: any) => ['love', 'circle', 'polaroid', 'grande', 'arch', 'hexagon', 'oval', 'landscape'].includes(p.id) || !isGiftItem(p);
+            const isFrameItem = (p: any) => !isGiftItem(p);
+
+            const frameCount = productsList.filter(isFrameItem).length;
+            const giftCount = productsList.filter(isGiftItem).length;
 
             const filteredProducts = productsList.filter(p => {
               if (catalogCategoryFilter === 'frames') return isFrameItem(p);
@@ -3150,16 +3153,16 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-neutral-200 pb-4">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-mono uppercase tracking-widest text-[#B8860B] font-bold bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                        <span className="text-[10px] font-mono uppercase tracking-widest text-[#1E68D0] font-bold bg-[#2C7BE5]/10 px-2 py-0.5 rounded border border-[#2C7BE5]/25">
                           LIVE CATALOG &amp; PRICING
                         </span>
-                        <span className="text-xs text-neutral-400 font-mono">{productsList.length} products total</span>
+                        <span className="text-xs text-neutral-400 font-mono">{productsList.length} active products</span>
                       </div>
                       <h3 className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-neutral-900 mt-1">
                         Catalog Products, Prices &amp; 1+1 Offers
                       </h3>
                       <p className="text-neutral-500 text-xs mt-0.5 font-normal">
-                        Control real-time selling prices, strike-through MRPs, stock quantities, and 1+1 (BOGO) promotional badges.
+                        Manage live storefront shapes, size pricing, strike-through MRPs, stock quantities, and 1+1 (BOGO) offers.
                       </p>
                     </div>
 
@@ -3175,7 +3178,7 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                       <button
                         type="button"
                         onClick={() => setIsAddProductOpen(true)}
-                        className="px-4 py-2.5 bg-neutral-900 hover:bg-black text-white text-xs font-bold rounded-xl transition cursor-pointer flex items-center gap-1.5 shadow-sm"
+                        className="px-4 py-2.5 bg-[#2C7BE5] hover:bg-[#1E68D0] text-white text-xs font-bold rounded-xl transition cursor-pointer flex items-center gap-1.5 shadow-sm"
                       >
                         <Plus className="h-4 w-4" />
                         <span>Add New Product</span>
@@ -3187,8 +3190,8 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                   <div className="flex items-center gap-2 pt-1 flex-wrap">
                     {[
                       { id: 'all', label: `All Products (${productsList.length})` },
-                      { id: 'frames', label: 'Personalized Frames (4 Shapes)' },
-                      { id: 'gifts', label: 'Return Gift Keepsakes' }
+                      { id: 'frames', label: `Personalized Frames (${frameCount})` },
+                      { id: 'gifts', label: `Return Gift Keepsakes (${giftCount})` }
                     ].map(tab => (
                       <button
                         key={tab.id}
@@ -3196,7 +3199,7 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                         onClick={() => setCatalogCategoryFilter(tab.id as any)}
                         className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer border ${
                           catalogCategoryFilter === tab.id
-                            ? 'bg-neutral-900 text-white border-neutral-900 shadow-xs'
+                            ? 'bg-[#2C7BE5] text-white border-[#2C7BE5] shadow-xs'
                             : 'bg-[#FAF8F5] text-neutral-600 border-neutral-200 hover:bg-white'
                         }`}
                       >
@@ -3282,6 +3285,19 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                                 </>
                               )}
                             </div>
+
+                            {Array.isArray(product.sizes) && product.sizes.length > 0 && (
+                              <div className="pt-2 flex flex-wrap gap-1">
+                                {product.sizes.map((s: any) => (
+                                  <span
+                                    key={s.size}
+                                    className="px-1.5 py-0.5 rounded-md bg-neutral-100 border border-neutral-200 text-[10px] font-mono text-neutral-700"
+                                  >
+                                    {s.label || s.size} · ₹{s.price}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
                           </div>
 
                           {/* Control Actions */}
@@ -3289,7 +3305,7 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                             <button
                               type="button"
                               onClick={() => handleOpenPriceModal(product)}
-                              className="w-full py-2 bg-neutral-900 hover:bg-black text-white text-xs font-semibold rounded-xl transition cursor-pointer flex items-center justify-center gap-1"
+                              className="w-full py-2 bg-[#2C7BE5] hover:bg-[#1E68D0] text-white text-xs font-semibold rounded-xl transition cursor-pointer flex items-center justify-center gap-1 shadow-xs"
                             >
                               <span>Edit Price &amp; Stock</span>
                               <ArrowRight className="h-3.5 w-3.5" />
@@ -4222,13 +4238,31 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                 />
               </div>
 
+              {Array.isArray(editingPriceProduct.sizes) && editingPriceProduct.sizes.length > 0 && (
+                <div className="p-3 rounded-xl bg-neutral-50 border border-neutral-200 space-y-1.5">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500 block">
+                    Available Size Variants
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {editingPriceProduct.sizes.map((s: any) => (
+                      <span
+                        key={s.size}
+                        className="px-2 py-1 rounded-lg bg-white border border-neutral-200 text-[11px] font-mono text-neutral-700"
+                      >
+                        {s.label || s.size} · ₹{s.price}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="flex items-center gap-2 pt-1 border-t border-neutral-100">
                 <input
                   type="checkbox"
                   id="edit-bogo-toggle"
                   checked={editPriceForm.isTrending}
                   onChange={(e) => setEditPriceForm({ ...editPriceForm, isTrending: e.target.checked })}
-                  className="h-4 w-4 rounded accent-black cursor-pointer"
+                  className="h-4 w-4 rounded accent-[#2C7BE5] cursor-pointer"
                 />
                 <label htmlFor="edit-bogo-toggle" className="text-xs font-semibold text-neutral-800 cursor-pointer">
                   Eligible for 1+1 (Buy 1 Get 1 Free) Launch Offer
@@ -4239,7 +4273,7 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
             <div className="flex gap-3 pt-2">
               <button 
                 onClick={handleSavePriceModal}
-                className="flex-1 bg-neutral-900 hover:bg-black text-white font-semibold text-xs tracking-wide py-3 rounded-xl transition cursor-pointer shadow-sm"
+                className="flex-1 bg-[#2C7BE5] hover:bg-[#1E68D0] text-white font-semibold text-xs tracking-wide py-3 rounded-xl transition cursor-pointer shadow-sm"
               >
                 Save &amp; Update Live
               </button>

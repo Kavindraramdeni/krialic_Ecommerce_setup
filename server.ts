@@ -3469,16 +3469,71 @@ app.get("/api/admin/export/orders.csv", requireAdmin, async (_req, res) => {
   }
 });
 
+const RETIRED_CATALOG_IDS = new Set(["filmstrip", "arch", "scalloped-stand", "landscape", "hexagon", "oval"]);
+
 const DEFAULT_CATALOG_PRODUCTS = [
-  { id: "love", name: "Sculpted Heart", price: 299, originalPrice: 429, dimensions: "3 × 3 in", description: "A romantic heart silhouette.", tagline: "Romantic heart silhouette.", isTrending: 1 },
-  { id: "circle", name: "Minimal Circle", price: 299, originalPrice: 399, dimensions: "3 × 3 in", description: "Pure round 1:1 focus frame.", tagline: "Pure round focus frame.", isTrending: 1 },
-  { id: "polaroid", name: "Classic Polaroid", price: 299, originalPrice: 500, dimensions: "3 × 4 in", description: "The nostalgic white border with a glossy image container.", tagline: "Classic white border card.", isTrending: 1 },
-  { id: "arch", name: "Classic Arch", price: 299, originalPrice: 429, dimensions: "3 × 4 in", description: "Sophisticated rounded top arch.", tagline: "Sophisticated rounded top arch.", isTrending: 1 },
-  { id: "scalloped-stand", name: "Premium Scalloped Stand", price: 499, originalPrice: 699, dimensions: "5 × 7 in", description: "Our statement desk display with scalloped borders and stand.", tagline: "Statement desk display.", isTrending: 1 },
-  { id: "landscape", name: "Horizontal Snapshot", price: 299, originalPrice: 369, dimensions: "4 × 3 in", description: "The classic wide-angle horizon snapshot.", tagline: "Wide-angle horizon snapshot.", isTrending: 1 },
-  { id: "hexagon", name: "Modern Hexagon", price: 299, originalPrice: 429, dimensions: "3 × 3 in", description: "Geometric 6-sided acrylic frame.", tagline: "Geometric 6-sided frame.", isTrending: 1 },
-  { id: "oval", name: "Classic Oval", price: 299, originalPrice: 429, dimensions: "3 × 4 in", description: "Smooth continuous oval curves.", tagline: "Smooth continuous oval curves.", isTrending: 1 },
-  { id: "grande", name: "Statement Grande", price: 349, originalPrice: 499, dimensions: "4 × 6 in", description: "Elongated vertical luxury frame.", tagline: "Elongated vertical luxury frame.", isTrending: 1 }
+  {
+    id: "love",
+    name: "Sculpted Heart",
+    price: 249,
+    originalPrice: 349,
+    dimensions: "3 × 3 inch",
+    description: "Personalized acrylic magnetic heart frame.",
+    tagline: "Romantic & Cozy · 3 Sizes",
+    isTrending: 1,
+    sizes: [
+      { size: "2 × 2 inch", label: "2 × 2\"", price: 199, originalPrice: 299 },
+      { size: "3 × 3 inch", label: "3 × 3\"", price: 249, originalPrice: 349 },
+      { size: "4 × 4 inch", label: "4 × 4\"", price: 299, originalPrice: 399 }
+    ]
+  },
+  {
+    id: "circle",
+    name: "Minimal Circle",
+    price: 249,
+    originalPrice: 349,
+    dimensions: "3 × 3 inch",
+    description: "Personalized acrylic magnetic circle frame.",
+    tagline: "Timeless & Focused · 3 Sizes",
+    isTrending: 1,
+    sizes: [
+      { size: "2 × 2 inch", label: "2 × 2\"", price: 199, originalPrice: 299 },
+      { size: "3 × 3 inch", label: "3 × 3\"", price: 249, originalPrice: 349 },
+      { size: "4 × 4 inch", label: "4 × 4\"", price: 299, originalPrice: 399 }
+    ]
+  },
+  {
+    id: "polaroid",
+    name: "Classic Polaroid",
+    price: 279,
+    originalPrice: 379,
+    dimensions: "3 × 4 inch",
+    description: "Personalized acrylic magnetic polaroid frame with custom caption.",
+    tagline: "Retro Nostalgia · 2 Sizes",
+    isTrending: 1,
+    sizes: [
+      { size: "2 × 3 inch", label: "2 × 3\"", price: 229, originalPrice: 329 },
+      { size: "3 × 4 inch", label: "3 × 4\"", price: 279, originalPrice: 379 }
+    ]
+  },
+  {
+    id: "grande",
+    name: "Statement Grande",
+    price: 349,
+    originalPrice: 499,
+    dimensions: "4 × 6 inch",
+    description: "Personalized square and rectangular acrylic magnetic frames in 6 studio sizes.",
+    tagline: "Square & Rectangle · 6 Sizes",
+    isTrending: 1,
+    sizes: [
+      { size: "2 × 2 inch", label: "2 × 2\"", price: 199, originalPrice: 299 },
+      { size: "3 × 3 inch", label: "3 × 3\"", price: 249, originalPrice: 349 },
+      { size: "4 × 4 inch", label: "4 × 4\"", price: 299, originalPrice: 399 },
+      { size: "3.5 × 2.5 inch", label: "3.5 × 2.5\"", price: 249, originalPrice: 349 },
+      { size: "3 × 4 inch", label: "3 × 4\"", price: 279, originalPrice: 379 },
+      { size: "4 × 6 inch", label: "4 × 6\"", price: 349, originalPrice: 499 }
+    ]
+  }
 ];
 
 app.get(["/api/products", "/api/admin/products"], async (_req, res) => {
@@ -3487,7 +3542,13 @@ app.get(["/api/products", "/api/admin/products"], async (_req, res) => {
     if (error || !products || products.length === 0) {
       return res.json({ success: true, products: DEFAULT_CATALOG_PRODUCTS });
     }
-    const filtered = products.filter((p: any) => p.id !== "filmstrip");
+    const defaultById = new Map(DEFAULT_CATALOG_PRODUCTS.map((p) => [p.id, p]));
+    const filtered = products
+      .filter((p: any) => !RETIRED_CATALOG_IDS.has(p.id))
+      .map((p: any) => {
+        const def = defaultById.get(p.id);
+        return def ? { ...p, sizes: def.sizes } : p;
+      });
     return res.json({ success: true, products: filtered });
   } catch (err: any) {
     return res.json({ success: true, products: DEFAULT_CATALOG_PRODUCTS });
