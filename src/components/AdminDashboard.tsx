@@ -98,12 +98,12 @@ export function parseSelectedDimensions(sizeStr?: string, shapeId?: string): { w
 function drawShapeContourPath(ctx: CanvasRenderingContext2D, shapeId: string, W: number, H: number) {
   ctx.beginPath();
   if (shapeId === 'love') {
-    const topCurve = H * 0.3;
-    ctx.moveTo(W / 2, H * 0.95);
-    ctx.bezierCurveTo(W * 0.05, H * 0.6, W * 0.05, topCurve, W * 0.28, topCurve * 0.3);
-    ctx.bezierCurveTo(W * 0.42, 0, W / 2, topCurve * 0.6, W / 2, topCurve * 0.8);
-    ctx.bezierCurveTo(W / 2, topCurve * 0.6, W * 0.58, 0, W * 0.72, topCurve * 0.3);
-    ctx.bezierCurveTo(W * 0.95, topCurve, W * 0.95, H * 0.6, W / 2, H * 0.95);
+    // Exact classic heart matching #heart-clip SVG path
+    ctx.moveTo(W * 0.5, H * 0.25);
+    ctx.bezierCurveTo(W * 0.35, H * 0.05, W * 0.05, H * 0.05, W * 0.05, H * 0.35);
+    ctx.bezierCurveTo(W * 0.05, H * 0.65, W * 0.25, H * 0.85, W * 0.5, H * 0.98);
+    ctx.bezierCurveTo(W * 0.75, H * 0.85, W * 0.95, H * 0.65, W * 0.95, H * 0.35);
+    ctx.bezierCurveTo(W * 0.95, H * 0.05, W * 0.65, H * 0.05, W * 0.5, H * 0.25);
     ctx.closePath();
   } else if (shapeId === 'circle' || shapeId === 'circle-bloom') {
     ctx.arc(W / 2, H / 2, Math.min(W, H) * 0.485, 0, Math.PI * 2);
