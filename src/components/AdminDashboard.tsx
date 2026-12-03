@@ -2568,20 +2568,19 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                             className="rounded cursor-pointer"
                           />
                         </th>
-                        <th className="py-3 px-3">Order ID & Date</th>
-                        <th className="py-3 px-3">Thumbnail</th>
-                        <th className="py-3 px-3">Customer & City</th>
-                        <th className="py-3 px-3">Frame Configuration</th>
+                        <th className="py-3 px-3">Order</th>
+                        <th className="py-3 px-3">Customer</th>
+                        <th className="py-3 px-3">Product</th>
                         <th className="py-3 px-3">Payment</th>
-                        <th className="py-3 px-3">Production Stage</th>
-                        <th className="py-3 px-3">Fulfillment / AWB</th>
+                        <th className="py-3 px-3">Order Status</th>
+                        <th className="py-3 px-3">Fulfillment</th>
                         <th className="py-3 px-3 text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-neutral-100">
                       {filteredOrders.length === 0 ? (
                         <tr>
-                          <td colSpan={9} className="py-12 text-center text-neutral-400">
+                          <td colSpan={8} className="py-12 text-center text-neutral-400">
                             No orders match the current filter and search criteria.
                           </td>
                         </tr>
@@ -2636,41 +2635,42 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                               </td>
 
                               <td className="py-3 px-3">
-                                <div className="relative w-10 h-10 rounded-lg overflow-hidden border border-neutral-200 bg-neutral-100 shrink-0">
-                                  {(firstItem.previewUrl || firstItem.originalUrl) ? (
-                                    <img 
-                                      src={getSafePhotoUrl(firstItem.previewUrl || firstItem.originalUrl)} 
-                                      alt="Item preview" 
-                                      className="w-full h-full object-cover" 
-                                      onError={(e) => { e.currentTarget.src = '/images/Landingprofile.webp'; }}
-                                    />
-                                  ) : (
-                                    <div className="w-full h-full flex items-center justify-center text-neutral-300">
-                                      <Box className="h-4 w-4" />
-                                    </div>
-                                  )}
-                                  {(order.cart || []).length > 1 && (
-                                    <span className="absolute bottom-0 right-0 bg-neutral-900 text-white text-[9px] px-1 font-bold">
-                                      +{order.cart.length - 1}
-                                    </span>
-                                  )}
-                                </div>
-                              </td>
-
-                              <td className="py-3 px-3">
                                 <div className="font-medium text-neutral-900">{order.shippingDetails?.fullName || 'Customer'}</div>
                                 <div className="text-[11px] text-neutral-400 flex items-center gap-1">
                                   <MapPin className="h-2.5 w-2.5" />
-                                  <span>{order.shippingDetails?.city || 'Unknown'}, {order.shippingDetails?.pincode}</span>
+                                  <span>{order.shippingDetails?.city || 'Unknown'}{order.shippingDetails?.pincode ? `, ${order.shippingDetails.pincode}` : ' · Missing PIN'}</span>
                                 </div>
                               </td>
 
                               <td className="py-3 px-3">
-                                <div className="text-neutral-800 font-medium">
-                                  {firstItem.shapeName || 'Acrylic Magnet'}
-                                </div>
-                                <div className="text-[11px] text-neutral-400">
-                                  {totalItems} unit{totalItems > 1 ? 's' : ''} total
+                                <div className="flex items-center gap-2.5">
+                                  <div className="relative w-10 h-10 rounded-lg overflow-hidden border border-neutral-200 bg-neutral-100 shrink-0">
+                                    {(firstItem.previewUrl || firstItem.originalUrl) ? (
+                                      <img 
+                                        src={getSafePhotoUrl(firstItem.previewUrl || firstItem.originalUrl)} 
+                                        alt="Item preview" 
+                                        className="w-full h-full object-cover" 
+                                        onError={(e) => { e.currentTarget.src = '/images/Landingprofile.webp'; }}
+                                      />
+                                    ) : (
+                                      <div className="w-full h-full flex items-center justify-center text-neutral-300">
+                                        <Box className="h-4 w-4" />
+                                      </div>
+                                    )}
+                                    {(order.cart || []).length > 1 && (
+                                      <span className="absolute bottom-0 right-0 bg-neutral-900 text-white text-[9px] px-1 font-bold">
+                                        +{order.cart.length - 1}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="min-w-0">
+                                    <div className="text-neutral-800 font-medium truncate">
+                                      {firstItem.shapeName || 'Acrylic Magnet'}
+                                    </div>
+                                    <div className="text-[11px] text-neutral-400">
+                                      {totalItems} unit{totalItems > 1 ? 's' : ''} total
+                                    </div>
+                                  </div>
                                 </div>
                               </td>
 
@@ -2754,27 +2754,10 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                               </td>
 
                               <td className="py-3 px-3 text-right">
-                                <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-                                  <button
-                                    onClick={() => handleDownloadOrderPhotosZip(order)}
-                                    disabled={isZippingOrderId === order.id}
-                                    title="Download Photo ZIP (Adjusted + Raw Originals)"
-                                    className="px-2 py-1 bg-neutral-100 hover:bg-neutral-200 text-neutral-800 text-[11px] font-semibold tracking-wide rounded-lg flex items-center gap-1 transition cursor-pointer border border-neutral-200"
-                                  >
-                                    <Download className="h-3 w-3 text-neutral-600" />
-                                    <span>{isZippingOrderId === order.id ? '…' : 'ZIP'}</span>
-                                  </button>
-                                  <button
-                                    onClick={() => setIsPrintWorkOrderOpen(order)}
-                                    title="Open 4×6 Direct Photo Print Workstation"
-                                    className="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-[11px] font-semibold tracking-wide rounded-lg flex items-center gap-1 transition cursor-pointer"
-                                  >
-                                    <Printer className="h-3 w-3 text-amber-700" />
-                                    <span>4×6</span>
-                                  </button>
+                                <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
                                   <button
                                     onClick={() => openDrawerForOrder(order)}
-                                    className="px-3 py-1 bg-neutral-900 hover:bg-black text-white text-[11px] font-semibold tracking-wide rounded-lg transition-colors cursor-pointer"
+                                    className="px-3.5 py-1.5 bg-[#2C7BE5] hover:bg-[#1E68D0] text-white text-[11px] font-semibold tracking-wide rounded-lg transition-colors cursor-pointer shadow-2xs"
                                   >
                                     Process →
                                   </button>
@@ -3912,10 +3895,10 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                         return (
                           <button
                             type="button"
-                            onClick={() => { setIsDrawerOpen(false); setActiveNav('production'); setProductionStageTab('print'); }}
+                            onClick={() => handleUpdateStatus(selectedOrder.id, 'Production', 'Started production from Order Drawer.')}
                             className="w-full py-2.5 bg-[#2C7BE5] hover:bg-[#1E68D0] text-white text-xs font-bold rounded-full transition cursor-pointer shadow-xs"
                           >
-                            Open Production Queue
+                            Start Production
                           </button>
                         );
                       }
@@ -3923,10 +3906,15 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                         return (
                           <button
                             type="button"
-                            onClick={() => { setIsDrawerOpen(false); setActiveNav('production'); setProductionStageTab('print'); }}
-                            className="w-full py-2.5 bg-[#2C7BE5] hover:bg-[#1E68D0] text-white text-xs font-bold rounded-full transition cursor-pointer shadow-xs"
+                            onClick={async () => {
+                              for (let i = 0; i < (selectedOrder.cart || []).length; i++) {
+                                await handleUpdateItemStatus(selectedOrder.id, i, 'packed');
+                              }
+                              await handleUpdateStatus(selectedOrder.id, 'Packed', 'Order confirmed packed in box with A6 invoice.');
+                            }}
+                            className="w-full py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-full transition cursor-pointer shadow-xs"
                           >
-                            Continue Production
+                            Mark as Packed
                           </button>
                         );
                       }
@@ -3954,35 +3942,55 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                       }
                       if (st === 'Packed' && hasAwb && !isPickup) {
                         return (
-                          <button
-                            type="button"
-                            onClick={() => selectedOrder.shiprocketLabelUrl ? handleGeneratePDFLabel(selectedOrder) : handleScheduleCourierPickup(selectedOrder.id)}
-                            className="w-full py-2.5 bg-[#2C7BE5] hover:bg-[#1E68D0] text-white text-xs font-bold rounded-full transition cursor-pointer shadow-xs"
-                          >
-                            {selectedOrder.shiprocketLabelUrl ? 'Download / Print AWB Label' : 'Schedule Pickup'}
-                          </button>
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              disabled={!selectedOrder.shiprocketLabelUrl}
+                              onClick={() => handleGeneratePDFLabel(selectedOrder)}
+                              className="py-2.5 bg-[#2C7BE5] hover:bg-[#1E68D0] disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-bold rounded-full transition cursor-pointer shadow-xs"
+                            >
+                              Print AWB Label
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleScheduleCourierPickup(selectedOrder.id)}
+                              className="py-2.5 bg-blue-50 hover:bg-blue-100 text-[#1E68D0] border border-blue-200 text-xs font-bold rounded-full transition cursor-pointer"
+                            >
+                              Schedule Pickup
+                            </button>
+                          </div>
                         );
                       }
                       if (st === 'Packed' && hasAwb && isPickup) {
                         return (
-                          <button
-                            type="button"
-                            onClick={() => { setIsDrawerOpen(false); setActiveNav('production'); setProductionStageTab('delivery'); }}
-                            className="w-full py-2.5 bg-blue-50 hover:bg-blue-100 text-[#1E68D0] border border-blue-200 text-xs font-bold rounded-full transition cursor-pointer"
-                          >
-                            View Pickup Details {selectedOrder.pickupToken ? `(${selectedOrder.pickupToken})` : ''}
-                          </button>
+                          <div className="space-y-2">
+                            <div className="text-[11px] text-blue-800 bg-blue-50 border border-blue-200 rounded-xl px-3 py-2 font-medium">
+                              Pickup Scheduled {selectedOrder.pickupToken ? `· Ref: ${selectedOrder.pickupToken}` : ''} · Awaiting courier scan
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateStatus(selectedOrder.id, 'Shipped', 'Courier pickup confirmed.')}
+                              className="w-full py-2.5 bg-[#2C7BE5] hover:bg-[#1E68D0] text-white text-xs font-bold rounded-full transition cursor-pointer shadow-xs"
+                            >
+                              Confirm Courier Pickup (Mark Shipped)
+                            </button>
+                          </div>
                         );
                       }
                       if (st === 'Shipped' || st === 'Out for Delivery') {
                         return (
-                          <button
-                            type="button"
-                            onClick={() => { setIsDrawerOpen(false); setActiveNav('production'); setProductionStageTab('delivery'); }}
-                            className="w-full py-2.5 bg-[#2C7BE5] hover:bg-[#1E68D0] text-white text-xs font-bold rounded-full transition cursor-pointer shadow-xs"
-                          >
-                            Track Shipment ({selectedOrder.trackingNumber})
-                          </button>
+                          <div className="space-y-2">
+                            <div className="text-[11px] text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-mono">
+                              {selectedOrder.courierName || 'Courier'} · AWB: {selectedOrder.trackingNumber}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateStatus(selectedOrder.id, 'Delivered', 'Delivered to customer.')}
+                              className="w-full py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-full transition cursor-pointer shadow-xs"
+                            >
+                              Mark as Delivered
+                            </button>
+                          </div>
                         );
                       }
                       if (st === 'Delivered') {
@@ -4001,13 +4009,9 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                       }
                       if (st === 'Exception') {
                         return (
-                          <button
-                            type="button"
-                            onClick={() => { setIsDrawerOpen(false); setActiveNav('exceptions'); }}
-                            className="w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-full transition cursor-pointer shadow-xs"
-                          >
-                            Resolve Issue (Shipment Disabled Until Fixed)
-                          </button>
+                          <div className="w-full py-2.5 px-3 bg-rose-50 text-rose-800 text-center text-xs font-semibold rounded-xl border border-rose-200">
+                            Address / Exception Blocker — Update customer details or add resolution note below before creating shipment.
+                          </div>
                         );
                       }
                       if (st === 'Cancelled') {
@@ -4019,13 +4023,9 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                       }
                       if (st === 'Refund Requested' || st === 'Refunded') {
                         return (
-                          <button
-                            type="button"
-                            onClick={() => { setIsDrawerOpen(false); setActiveNav('refunds'); }}
-                            className="w-full py-2.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-full transition cursor-pointer shadow-xs"
-                          >
-                            Manage Refund
-                          </button>
+                          <div className="w-full py-2.5 px-3 bg-amber-50 text-amber-900 text-center text-xs font-semibold rounded-xl border border-amber-200">
+                            {st === 'Refunded' ? 'Refund Processed — Dispatch Disabled' : 'Refund Requested — Dispatch Disabled'}
+                          </div>
                         );
                       }
                       return null;
