@@ -1496,31 +1496,41 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
     return orders.filter(o => o.status === 'Refunded' || o.id.startsWith('KRIA-REP-')).length;
   }, [orders]);
 
-  // ── Exceptions Detection ────────────────────────────────────────────────────
+  // ── Exceptions Detection (Action Required vs Review Required) ───────────────
   const exceptionOrders = useMemo(() => {
     return orders.filter(o => {
       const isUnverifiedPayment = o.status === 'Pending' && !o.transactionId;
-      const isPackedWithoutAWB = o.status === 'Packed' && (!o.trackingNumber || o.trackingNumber === 'UNASSIGNED') && !o.shipmentId;
       const isIncompleteAddress = !o.shippingDetails?.pincode || !o.shippingDetails?.phone;
-      const isTerminal = o.status === 'Cancelled' || o.status === 'Refunded' || o.status === 'Exception';
-      return isUnverifiedPayment || isPackedWithoutAWB || isIncompleteAddress || isTerminal;
+      const isReviewStatus = o.status === 'Cancelled' || o.status === 'Refunded' || o.status === 'Refund Requested';
+      const isExplicitException = o.status === 'Exception';
+      return isUnverifiedPayment || isIncompleteAddress || isReviewStatus || isExplicitException;
     }).map(o => {
-      let reason = 'Requires operational attention';
+      let reason = 'Address or fulfillment check required';
       let severity: 'high' | 'medium' | 'low' = 'medium';
-      if (o.status === 'Packed' && !o.trackingNumber && !o.shipmentId) {
-        reason = 'Packed: AWB & Shiprocket shipment missing';
+      let exceptionCategory: 'action' | 'review' = 'action';
+
+      if (o.status === 'Pending' && !o.transactionId) {
+        reason = 'Payment unverified · Awaiting Razorpay confirmation';
         severity = 'high';
-      } else if (o.status === 'Pending' && !o.transactionId) {
-        reason = 'Payment unverified / awaiting confirmation';
-        severity = 'high';
+        exceptionCategory = 'action';
       } else if (!o.shippingDetails?.pincode || !o.shippingDetails?.phone) {
-        reason = 'Incomplete shipping coordinates or phone';
-        severity = 'medium';
-      } else if (o.status === 'Cancelled' || o.status === 'Refunded') {
-        reason = `Order ${o.status}: Verify cancellation`;
+        reason = !o.shippingDetails?.pincode
+          ? 'Missing destination PIN code'
+          : 'Missing customer phone number';
+        severity = 'high';
+        exceptionCategory = 'action';
+      } else if (o.status === 'Exception') {
+        reason = 'Shipment / address exception · Action required';
+        severity = 'high';
+        exceptionCategory = 'action';
+      } else if (o.status === 'Cancelled' || o.status === 'Refunded' || o.status === 'Refund Requested') {
+        reason = o.status === 'Refund Requested'
+          ? 'Refund requested · Review claim'
+          : `Order ${o.status} · Review record`;
         severity = 'low';
+        exceptionCategory = 'review';
       }
-      return { ...o, exceptionReason: reason, exceptionSeverity: severity };
+      return { ...o, exceptionReason: reason, exceptionSeverity: severity, exceptionCategory };
     });
   }, [orders]);
 
@@ -1531,12 +1541,24 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
   );
 
   const kpis = useMemo(() => {
+    const todayStr = new Date().toDateString();
     const newOrders = realOrders.filter(o => ['Pending', 'Payment Verified', 'WhatsApp Order'].includes(o.status));
     const inProduction = realOrders.filter(o => ['Processing', 'Production', 'Quality Check'].includes(o.status));
     const readyToShip = realOrders.filter(o => o.status === 'Packed');
-    const shippedToday = realOrders.filter(o => ['Shipped', 'Out for Delivery', 'Delivered'].includes(o.status));
-    const todayOrders = realOrders.filter(o => new Date(o.createdAt).toDateString() === new Date().toDateString());
-    const todayRevenue = todayOrders.reduce((sum, o) => sum + (o.grandTotal || 0), 0);
+    const shippedToday = realOrders.filter(o => {
+      const shippedHist = (o.history || []).find((h: any) =>
+        ['Shipped', 'Courier Pickup Confirmed'].includes(String(h.status || ''))
+      );
+      if (shippedHist?.timestamp) {
+        return new Date(shippedHist.timestamp).toDateString() === todayStr;
+      }
+      return ['Shipped', 'Out for Delivery', 'Delivered'].includes(o.status) && new Date(o.createdAt).toDateString() === todayStr;
+    });
+    const todayOrders = realOrders.filter(o => new Date(o.createdAt).toDateString() === todayStr);
+    const verifiedTodayOrders = todayOrders.filter(
+      o => !['Pending', 'Cancelled', 'Refunded', 'Exception'].includes(o.status) && Boolean(o.transactionId)
+    );
+    const todayRevenue = verifiedTodayOrders.reduce((sum, o) => sum + (o.grandTotal || 0), 0);
 
     return {
       newOrdersCount: newOrders.length,
@@ -1544,7 +1566,7 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
       inProductionCount: inProduction.length,
       readyToShipCount: readyToShip.length,
       shippedTodayCount: shippedToday.length,
-      exceptionsCount: exceptionOrders.filter(o => !o.isTest && !String(o.id).startsWith('TEST-')).length,
+      exceptionsCount: exceptionOrders.filter(o => !o.isTest && !String(o.id).startsWith('TEST-') && o.exceptionCategory === 'action').length,
       todayRevenue,
       todayOrdersCount: todayOrders.length
     };
@@ -2382,58 +2404,89 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
 
               </div>
 
-              {/* Persistent Exception Queue Card */}
-              {exceptionOrders.length > 0 && (
-                <div className="bg-white border-2 border-rose-200 rounded-3xl p-5 shadow-sm space-y-3">
+              {/* Persistent Exception Queue Card (Separated: Action Required vs Review Required) */}
+              {exceptionOrders.length > 0 && (() => {
+                const actionItems = exceptionOrders.filter(ex => ex.exceptionCategory === 'action');
+                const reviewItems = exceptionOrders.filter(ex => ex.exceptionCategory === 'review');
+                return (
+                <div className="bg-white border border-rose-200 rounded-2xl p-5 shadow-2xs space-y-4">
                   <div className="flex items-center justify-between border-b border-rose-100 pb-3">
                     <div className="flex items-center gap-2">
                       <AlertTriangle className="h-5 w-5 text-rose-600" />
-                      <h3 className="font-sans text-base font-bold text-rose-950">
+                      <h3 className="font-sans text-base font-bold text-slate-900">
                         Operational Exception Queue ({exceptionOrders.length})
                       </h3>
                     </div>
                     <button
                       onClick={() => setActiveNav('exceptions')}
-                      className="text-xs text-rose-700 hover:text-rose-900 font-bold uppercase tracking-wider flex items-center gap-1 cursor-pointer"
+                      className="text-xs text-[#2C7BE5] hover:underline font-semibold flex items-center gap-1 cursor-pointer"
                     >
                       <span>Open Full Queue →</span>
                     </button>
                   </div>
 
-                  <div className="divide-y divide-rose-50 text-xs">
-                    {exceptionOrders.map((ex) => (
-                      <div key={ex.id} className="py-2.5 flex items-center justify-between gap-4 hover:bg-rose-50/40 px-2 rounded-xl transition-colors">
-                        <div className="flex items-center gap-3">
-                          <span className="font-mono font-bold text-neutral-900">#{ex.id}</span>
-                          <span className="text-neutral-700 font-medium">{ex.shippingDetails?.fullName}</span>
-                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-800 border border-rose-200">
-                            {ex.exceptionReason}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-neutral-500 font-mono text-[11px]">₹{ex.grandTotal}</span>
-                          {ex.shippingDetails?.phone && (
-                            <a 
-                              href={`https://wa.me/91${ex.shippingDetails.phone.replace(/\D/g, '')}`} 
-                              target="_blank" 
-                              rel="noreferrer"
-                              className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-[11px] font-semibold rounded-lg transition-colors"
-                            >
-                              WhatsApp
-                            </a>
-                          )}
-                          <button
-                            onClick={() => openDrawerForOrder(ex)}
-                            className="px-3 py-1 bg-neutral-900 hover:bg-black text-white text-[11px] font-semibold tracking-wide rounded-lg transition-colors cursor-pointer"
-                          >
-                            Resolve in Drawer →
-                          </button>
-                        </div>
+                  {actionItems.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-rose-700">
+                        Action Required ({actionItems.length})
                       </div>
-                    ))}
-                  </div>
+                      <div className="divide-y divide-rose-50 text-xs border border-rose-100 rounded-xl overflow-hidden">
+                        {actionItems.map((ex) => (
+                          <div key={ex.id} className="py-2.5 px-3 flex flex-wrap items-center justify-between gap-3 bg-rose-50/30 hover:bg-rose-50/60 transition-colors">
+                            <div className="flex items-center gap-2.5 flex-wrap">
+                              <span className="font-mono font-bold text-slate-900">#{ex.id}</span>
+                              <span className="text-slate-700 font-medium">{ex.shippingDetails?.fullName}</span>
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 text-rose-800 border border-rose-200">
+                                {ex.exceptionReason}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-slate-500 font-mono text-[11px]">₹{ex.grandTotal}</span>
+                              <button
+                                onClick={() => openDrawerForOrder(ex)}
+                                className="px-3 py-1 bg-[#2C7BE5] hover:bg-[#1E68D0] text-white text-[11px] font-semibold rounded-lg transition-colors cursor-pointer"
+                              >
+                                Open Order →
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {reviewItems.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-amber-700">
+                        Review Required ({reviewItems.length})
+                      </div>
+                      <div className="divide-y divide-slate-100 text-xs border border-slate-200 rounded-xl overflow-hidden">
+                        {reviewItems.map((ex) => (
+                          <div key={ex.id} className="py-2.5 px-3 flex flex-wrap items-center justify-between gap-3 bg-slate-50/40 hover:bg-slate-50 transition-colors">
+                            <div className="flex items-center gap-2.5 flex-wrap">
+                              <span className="font-mono font-bold text-slate-900">#{ex.id}</span>
+                              <span className="text-slate-700 font-medium">{ex.shippingDetails?.fullName}</span>
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                                {ex.exceptionReason}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-slate-500 font-mono text-[11px]">₹{ex.grandTotal}</span>
+                              <button
+                                onClick={() => openDrawerForOrder(ex)}
+                                className="px-3 py-1 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-[11px] font-semibold rounded-lg transition-colors cursor-pointer"
+                              >
+                                Open Order →
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
-              )}
+                );
+              })()}
 
               {/* Next Up: 5 Oldest Orders Waiting to be Printed */}
               <div className="bg-white border border-neutral-200 rounded-3xl p-6 shadow-2xs space-y-4">
