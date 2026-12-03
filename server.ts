@@ -2574,8 +2574,14 @@ app.post("/api/shiprocket/schedule-pickup", requireAdmin, async (req, res) => {
       return res.status(400).json({ error: "Test order guard: real Shiprocket API calls are disabled for TEST-* orders." });
     }
     if (!order.shipmentId) return res.status(400).json({ error: "Cannot schedule pickup: Order has no Shiprocket shipment ID." });
+    if (!order.trackingNumber || order.trackingNumber === "UNASSIGNED" || order.trackingNumber === "PENDING") {
+      return res.status(400).json({ error: "Cannot schedule pickup: Assign Courier & AWB before scheduling pickup." });
+    }
 
     const wh = await DB.getWarehouse();
+    if (!wh.address || !/^[1-9][0-9]{5}$/.test(String(wh.pincode || "").trim())) {
+      return res.status(400).json({ error: "Warehouse pickup address and valid 6-digit PIN must be configured in Settings before scheduling pickup." });
+    }
     const shiprocketToken = await getShiprocketToken();
     if (!shiprocketToken) return res.status(503).json({ error: "Shiprocket credentials missing or invalid." });
 
@@ -2590,9 +2596,9 @@ app.post("/api/shiprocket/schedule-pickup", requireAdmin, async (req, res) => {
 
     const pickupData = await pickupRes.json().catch(() => ({}));
     if (pickupRes.ok) {
-      order.status = "Pickup Requested";
+      (order as any).pickupScheduled = true;
       order.history.push({
-        status: "Pickup Requested",
+        status: "Pickup Scheduled",
         timestamp: new Date().toISOString(),
         note: `Courier pickup scheduled from ${wh.city} (${wh.pincode}) warehouse. Collection pending.`
       });
@@ -2838,11 +2844,16 @@ app.post("/api/admin/orders/:id/sync-shiprocket", requireAdmin, async (req, res)
     return res.status(400).json({ error: "Test order guard: real Shiprocket API calls are disabled for TEST-* orders." });
   }
 
-  // Disallow creating shipments for cancelled or refunded orders
-  if (order.status === "Cancelled" || order.status === "Refunded") {
+  // Disallow creating shipments for cancelled, refunded, exception, or unpacked orders
+  if (!["Packed", "Shipped", "Out for Delivery", "Delivered"].includes(order.status)) {
     return res.status(400).json({ 
-      error: `Cannot create Shiprocket shipment: Order ${order.id} is already ${order.status}.` 
+      error: `Cannot create Shiprocket shipment: Order ${order.id} is in "${order.status}" stage (must be Packed first).` 
     });
+  }
+
+  const whCheck = await DB.getWarehouse();
+  if (!whCheck.address || !/^[1-9][0-9]{5}$/.test(String(whCheck.pincode || "").trim())) {
+    return res.status(400).json({ error: "Warehouse pickup address and valid 6-digit PIN must be configured in Settings." });
   }
 
   const shiprocketToken = await getShiprocketToken();

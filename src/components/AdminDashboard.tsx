@@ -3189,8 +3189,9 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                 const matchId = o.id.toLowerCase().includes(q);
                 const matchName = (o.shippingDetails?.fullName || '').toLowerCase().includes(q);
                 const matchAwb = (o.trackingNumber || '').toLowerCase().includes(q);
+                const matchShipId = String(getShipIdFn(o)).toLowerCase().includes(q);
                 const matchPin = (o.shippingDetails?.pincode || '').includes(q);
-                if (!matchId && !matchName && !matchAwb && !matchPin) return false;
+                if (!matchId && !matchName && !matchAwb && !matchShipId && !matchPin) return false;
               }
               return true;
             });
@@ -3256,7 +3257,7 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                     onClick={() => order.shiprocketLabelUrl ? handleGeneratePDFLabel(order) : handleScheduleCourierPickup(order.id)}
                     className="px-3 py-1.5 bg-[#2C7BE5] hover:bg-[#1E68D0] text-white text-[11px] font-semibold rounded-lg transition-colors cursor-pointer"
                   >
-                    {order.shiprocketLabelUrl ? 'Download / Print Label' : 'Schedule Pickup →'}
+                    {order.shiprocketLabelUrl ? 'Download AWB Label' : 'Schedule Pickup'}
                   </button>
                 );
               }
@@ -3308,7 +3309,7 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                   <button
                     key={c.label}
                     type="button"
-                    onClick={() => setDispatchFilter(c.filter)}
+                    onClick={() => setDispatchFilter(dispatchFilter === c.filter ? 'All' : c.filter)}
                     className={`p-3.5 rounded-2xl border text-left transition cursor-pointer ${
                       dispatchFilter === c.filter
                         ? 'bg-blue-50/70 border-[#2C7BE5] shadow-2xs'
@@ -3345,7 +3346,7 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                     type="text"
                     value={dispatchSearch}
                     onChange={(e) => setDispatchSearch(e.target.value)}
-                    placeholder="Search order, AWB, PIN..."
+                    placeholder="Search order, name, AWB, shipment ID, PIN..."
                     className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs outline-none focus:border-[#2C7BE5] focus:bg-white"
                   />
                 </div>
@@ -3360,8 +3361,8 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                         <th className="py-3 px-4">Order</th>
                         <th className="py-3 px-4">Recipient</th>
                         <th className="py-3 px-4">Shipment</th>
-                        <th className="py-3 px-4">Courier Details</th>
-                        <th className="py-3 px-4">Shipment Status</th>
+                        <th className="py-3 px-4">Courier</th>
+                        <th className="py-3 px-4">Status / Activity</th>
                         <th className="py-3 px-4 text-right">Actions</th>
                       </tr>
                     </thead>
@@ -3378,41 +3379,53 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                           const shipId = getShipIdFn(order);
                           const isPickup = isPickupFn(order);
                           const isTestOrder = Boolean(order.isTest || String(order.id).startsWith('TEST-'));
-                          const latestEvent = (order.history || [])[order.history?.length - 1];
 
                           let shipmentStatus = 'Not Created';
-                          if (isShippingException(order)) shipmentStatus = 'Exception';
-                          else if (order.status === 'Delivered') shipmentStatus = 'Delivered';
-                          else if (order.status === 'Out for Delivery') shipmentStatus = 'Out for Delivery';
-                          else if (order.status === 'Shipped') shipmentStatus = 'Shipped';
-                          else if (isPickup) shipmentStatus = 'Pickup Scheduled';
-                          else if (hasAwb) shipmentStatus = 'AWB Assigned';
-                          else if (shipId) shipmentStatus = 'Shipment Created';
+                          let shortActivity = 'Packed · Ready to ship';
+                          if (isShippingException(order)) {
+                            shipmentStatus = 'Exception';
+                            shortActivity = !order.shippingDetails?.pincode ? 'Missing PIN · Action required' : 'Address issue · Action required';
+                          } else if (order.status === 'Delivered') {
+                            shipmentStatus = 'Delivered';
+                            shortActivity = 'Delivered · POD captured';
+                          } else if (order.status === 'Out for Delivery') {
+                            shipmentStatus = 'Out for Delivery';
+                            shortActivity = 'Out for delivery';
+                          } else if (order.status === 'Shipped') {
+                            shipmentStatus = 'Picked Up / In Transit';
+                            shortActivity = 'Picked up · In transit';
+                          } else if (isPickup) {
+                            shipmentStatus = 'Pickup Scheduled';
+                            shortActivity = 'Pickup scheduled';
+                          } else if (hasAwb) {
+                            shipmentStatus = 'AWB Assigned';
+                            shortActivity = 'AWB assigned';
+                          } else if (shipId) {
+                            shipmentStatus = 'Shipment Created';
+                            shortActivity = 'Shipment created · AWB pending';
+                          }
 
                           return (
-                            <tr key={order.id} className="hover:bg-slate-50/70 transition-colors">
+                            <tr
+                              key={order.id}
+                              onClick={() => openDrawerForOrder(order)}
+                              className="hover:bg-slate-50/70 transition-colors cursor-pointer"
+                            >
                               <td className="py-3.5 px-4">
-                                <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className="font-mono font-bold text-slate-900">#{order.id}</span>
+                                <div className="font-mono font-bold text-slate-900">#{order.id}</div>
+                                <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-slate-400">
+                                  <span>{new Date(order.createdAt).toLocaleDateString('en-IN', { month: 'short', day: 'numeric' })}</span>
                                   {isTestOrder && (
-                                    <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-[9px] font-bold uppercase">
-                                      TEST DATA
+                                    <span className="px-1 py-0.2 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[9px] font-medium">
+                                      Test
                                     </span>
                                   )}
                                 </div>
-                                <div className="flex items-center gap-2 mt-1">
-                                  <span className="text-[10px] text-slate-400">
-                                    {new Date(order.createdAt).toLocaleDateString('en-IN', { month: 'short', day: 'numeric' })}
-                                  </span>
-                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${getStatusBadge(order.status)}`}>
-                                    {order.status}
-                                  </span>
-                                </div>
                               </td>
                               <td className="py-3.5 px-4">
-                                <div className="font-medium text-slate-900">{order.shippingDetails?.fullName || 'Customer'}</div>
+                                <div className="font-semibold text-slate-900">{order.shippingDetails?.fullName || 'Customer'}</div>
                                 <div className="text-[11px] text-slate-500">
-                                  {order.shippingDetails?.city || '—'}{order.shippingDetails?.pincode ? ` ${order.shippingDetails.pincode}` : ' · Missing PIN'}
+                                  {order.shippingDetails?.city || '—'}{order.shippingDetails?.pincode ? `, ${order.shippingDetails.pincode}` : <span className="text-rose-600 font-medium"> · Missing PIN</span>}
                                 </div>
                               </td>
                               <td className="py-3.5 px-4 font-mono text-[11px]">
@@ -3433,16 +3446,14 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                                 )}
                               </td>
                               <td className="py-3.5 px-4">
-                                <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold border ${getStatusBadge(shipmentStatus === 'Shipped' || shipmentStatus === 'Out for Delivery' ? 'Shipped' : shipmentStatus === 'Delivered' ? 'Delivered' : shipmentStatus === 'Exception' ? 'Exception' : 'Packed')}`}>
+                                <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold border ${getStatusBadge(shipmentStatus === 'Picked Up / In Transit' || shipmentStatus === 'Out for Delivery' || shipmentStatus === 'Pickup Scheduled' ? 'Shipped' : shipmentStatus === 'Delivered' ? 'Delivered' : shipmentStatus === 'Exception' ? 'Exception' : 'Packed')}`}>
                                   {shipmentStatus}
                                 </span>
-                                {latestEvent?.note && (
-                                  <div className="text-[10px] text-slate-400 mt-1 line-clamp-1 max-w-[200px]">
-                                    {latestEvent.note}
-                                  </div>
-                                )}
+                                <div className="text-[11px] text-slate-500 mt-1">
+                                  {shortActivity}
+                                </div>
                               </td>
-                              <td className="py-3.5 px-4 text-right">
+                              <td className="py-3.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>
                                 {renderDispatchAction(order)}
                               </td>
                             </tr>
