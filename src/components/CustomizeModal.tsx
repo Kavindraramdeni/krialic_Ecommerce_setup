@@ -3,6 +3,7 @@ import {
   X, Camera, RotateCw, RotateCcw, CheckCircle2, Grid, Sparkles, Plus, Minus, AlertCircle
 } from 'lucide-react';
 import { CartItem, MagnetShape, MagnetShapeId } from '../types';
+import { parseSizeDimensions } from '../lib/shapePreview';
 
 function drawImageTransformed(
   ctx: CanvasRenderingContext2D,
@@ -286,32 +287,46 @@ export default function CustomizeModal({
     setShowCropGuides(false);
   };
 
-  // Shape-specific SVG / styling clip
+  // Shape-specific SVG / styling clip (dynamically updates with selectedSize)
   const getShapeFrameStyle = () => {
+    const dims = parseSizeDimensions(activeSizeOption?.size, 3, 4);
+    const maxDim = Math.max(dims.width, dims.height);
+    const sizeScaleWidth = maxDim <= 2.2 ? 'max-w-[210px] sm:max-w-[240px]' : maxDim <= 3.5 ? 'max-w-[250px] sm:max-w-[285px]' : 'max-w-[270px] sm:max-w-[310px]';
+
     switch (shape.id) {
       case 'love':
         return {
-          wrapperClass: 'aspect-square w-full max-w-[270px] sm:max-w-[310px]',
+          wrapperClass: `aspect-square w-full ${sizeScaleWidth} transition-all duration-300`,
+          wrapperStyle: { aspectRatio: `${dims.width} / ${dims.height}` },
           frameClass: 'shape-heart w-full h-full relative overflow-hidden',
           isPolaroid: false
         };
       case 'circle':
         return {
-          wrapperClass: 'aspect-square w-full max-w-[270px] sm:max-w-[310px]',
+          wrapperClass: `aspect-square w-full ${sizeScaleWidth} transition-all duration-300`,
+          wrapperStyle: { aspectRatio: `${dims.width} / ${dims.height}` },
           frameClass: 'rounded-full w-full h-full relative overflow-hidden border-2 border-white/40',
           isPolaroid: false
         };
       case 'polaroid':
         return {
-          wrapperClass: 'aspect-[4/5] w-full max-w-[250px] sm:max-w-[280px]',
+          wrapperClass: `w-full ${sizeScaleWidth} transition-all duration-300`,
+          wrapperStyle: { aspectRatio: `${dims.width} / ${dims.height}` },
           frameClass: 'shape-polaroid w-full h-full relative overflow-hidden border border-white/50 bg-white p-3 pt-3 pb-8 text-black shadow-md flex flex-col justify-between',
           isPolaroid: true
         };
       case 'grande':
+        return {
+          wrapperClass: `w-full ${dims.width > dims.height ? 'max-w-[290px] sm:max-w-[330px]' : sizeScaleWidth} max-h-[340px] transition-all duration-300`,
+          wrapperStyle: { aspectRatio: `${dims.width} / ${dims.height}` },
+          frameClass: 'rounded-2xl w-full h-full relative overflow-hidden border-2 border-white/40 shadow-md',
+          isPolaroid: false
+        };
       case 'arch':
       default:
         return {
-          wrapperClass: 'aspect-[3/4] w-full max-w-[260px] sm:max-w-[300px]',
+          wrapperClass: `w-full ${sizeScaleWidth} transition-all duration-300`,
+          wrapperStyle: { aspectRatio: `${dims.width} / ${dims.height}` },
           frameClass: 'shape-arch w-full h-full relative overflow-hidden border-2 border-white/40',
           isPolaroid: false
         };
@@ -450,6 +465,7 @@ export default function CustomizeModal({
                 onTouchMove={handleTouchMove}
                 onTouchEnd={() => setIsPanning(false)}
                 style={{
+                  ...(frameConfig.wrapperStyle || {}),
                   filter: 'drop-shadow(0 20px 28px rgba(0,0,0,0.22)) drop-shadow(0 4px 10px rgba(0,0,0,0.12))'
                 }}
                 className={`transition-all select-none ${frameConfig.wrapperClass} ${

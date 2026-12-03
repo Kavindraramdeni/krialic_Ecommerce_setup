@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import { BASE_SHAPES, fetchLiveCatalogShapes } from '../data';
 import { CartItem, MagnetShape, MagnetShapeId } from '../types';
+import { parseSizeDimensions } from '../lib/shapePreview';
 import CustomizeModal from './CustomizeModal';
 
 interface FrameStudioProps {
@@ -37,7 +38,7 @@ const SHAPE_GALLERIES: Record<string, { label: string; url: string }[]> = {
     { label: 'Gift Box', url: '/images/lifestyle_gallery_workspace_1779653492345.png' }
   ],
   grande: [
-    { label: 'Frame Photo', url: '/images/shape_arch_magnet_1779653475722.png' },
+    { label: 'Frame Photo', url: '/images/acrylic_magnets_hero_1782423101134.jpg' },
     { label: 'How to Use', url: '/images/banner_easy_4step_installation.png' },
     { label: 'On Fridge', url: '/images/refrigerator_magnets_lifestyle_1782460255084.jpg' },
     { label: 'Gift Box', url: '/images/banner_premium_design_made_to_last.png' }
@@ -200,7 +201,15 @@ export default function FrameStudio({
               onMouseEnter={() => setIsHovered(true)}
               onMouseLeave={() => setIsHovered(false)}
               onMouseMove={handleMouseMove}
-              className="relative aspect-square w-full rounded-3xl overflow-hidden bg-[#FAF6F0] border border-neutral-200/80 cursor-crosshair group select-none shadow-xs"
+              style={
+                activeImageIndex === 0 && activeShape.id === 'grande' && currentSizeOption
+                  ? (() => {
+                      const d = parseSizeDimensions(currentSizeOption.size, 4, 6);
+                      return { aspectRatio: `${d.width} / ${d.height}`, maxHeight: '480px' };
+                    })()
+                  : undefined
+              }
+              className="relative aspect-square w-full rounded-3xl overflow-hidden bg-[#FAF6F0] border border-neutral-200/80 cursor-crosshair group select-none shadow-xs transition-all duration-300"
             >
               <img
                 src={activeImage.url}

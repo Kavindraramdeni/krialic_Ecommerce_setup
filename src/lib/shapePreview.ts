@@ -19,6 +19,18 @@ export const SHAPE_SAMPLE_IMAGES: Record<MagnetShapeId, string> = {
   'scalloped-stand': '/images/scalloped_stand_product_preview_1782458429878.jpg',
 };
 
+export function parseSizeDimensions(sizeStr?: string, fallbackW = 3, fallbackH = 4): { width: number; height: number } {
+  if (!sizeStr) return { width: fallbackW, height: fallbackH };
+  const clean = String(sizeStr).toLowerCase().replace(/['"”]/g, '').trim();
+  const match = clean.match(/(\d+(?:\.\d+)?)\s*(?:[x*×]|by)\s*(\d+(?:\.\d+)?)/);
+  if (match) {
+    const w = parseFloat(match[1]);
+    const h = parseFloat(match[2]);
+    if (w > 0 && h > 0) return { width: w, height: h };
+  }
+  return { width: fallbackW, height: fallbackH };
+}
+
 export function getShapeOuterClass(id: string): string {
   switch (id) {
     case 'arch':

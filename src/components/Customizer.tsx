@@ -1074,21 +1074,29 @@ export default function Customizer({
                     
                     {/* Simulated Glass Acrylic Frame Outer Border */}
                 <div 
+                  style={
+                    ['grande', 'love', 'circle', 'polaroid'].includes(selectedShapeId)
+                      ? {
+                          width: `${Math.round(widthInches * (selectedShapeId === 'grande' ? 60 : 64))}px`,
+                          height: `${Math.round(heightInches * (selectedShapeId === 'grande' ? 60 : 64))}px`
+                        }
+                      : undefined
+                  }
                   className={`relative overflow-hidden transition-all duration-500 bg-neutral-300/10 ${
                     selectedShapeId === 'arch' ? 'shape-arch aspect-[3/4] w-64 h-80' :
                     selectedShapeId === 'cloud' ? 'shape-cloud aspect-[1.4/1] w-80 h-[228px]' :
-                    selectedShapeId === 'circle' ? 'rounded-full aspect-square w-64 h-64' :
+                    selectedShapeId === 'circle' ? 'rounded-full' :
                     selectedShapeId === 'circle-bloom' ? 'shape-circle-cloud aspect-square w-64 h-64' :
                     selectedShapeId === 'landscape' ? 'rounded-2xl aspect-[1.4/1] w-80 h-[228px]' :
                     selectedShapeId === 'portrait' ? 'rounded-2xl aspect-[3/4] w-64 h-80' :
                     selectedShapeId === 'portrait-wide' ? 'rounded-2xl aspect-[3.5/4.25] w-[252px] h-[306px]' :
-                    selectedShapeId === 'grande' ? 'rounded-[32px] aspect-[2/3] w-60 h-90' :
+                    selectedShapeId === 'grande' ? 'rounded-[28px]' :
                     selectedShapeId === 'hexagon' ? 'shape-hexagon aspect-[1.15/1] w-64 h-[222px]' :
                     selectedShapeId === 'crest' ? 'shape-crest aspect-square w-64 h-64' :
                     selectedShapeId === 'oval' ? 'shape-oval aspect-[2/3] w-60 h-90' :
                     selectedShapeId === 'scalloped-stand' ? 'shape-scalloped border-8 border-red-900 bg-white p-4 w-64 h-80 shadow-xl' :
-                    selectedShapeId === 'polaroid' ? 'shape-polaroid bg-white pb-14 pt-3 px-3 shadow-2xl w-60 h-76 border border-neutral-200' :
-                    selectedShapeId === 'love' ? 'shape-heart aspect-square w-64 h-64' :
+                    selectedShapeId === 'polaroid' ? 'shape-polaroid bg-white pb-14 pt-3 px-3 shadow-2xl border border-neutral-200' :
+                    selectedShapeId === 'love' ? 'shape-heart' :
                     selectedShapeId === 'filmstrip' ? 'bg-zinc-950 p-[3px] rounded-lg aspect-[1/3] w-36 h-[324px]' :
                     'rounded-3xl aspect-[4/5] w-64'
                   } acrylic-edge`}
