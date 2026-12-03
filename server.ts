@@ -2856,6 +2856,12 @@ app.post("/api/admin/orders/:id/sync-shiprocket", requireAdmin, async (req, res)
     return res.status(400).json({ error: "Warehouse pickup address and valid 6-digit PIN must be configured in Settings." });
   }
 
+  const destPin = String(order.shippingDetails?.pincode || "").replace(/\D/g, "");
+  const destPhone = String(order.shippingDetails?.phone || "").trim();
+  if (destPin.length !== 6 || !destPhone || !order.shippingDetails?.address) {
+    return res.status(400).json({ error: `Cannot create shipment: Order ${order.id} has an incomplete delivery address, PIN, or phone.` });
+  }
+
   const shiprocketToken = await getShiprocketToken();
   if (!shiprocketToken) {
     return res.status(503).json({ error: "Shiprocket credentials missing or authentication failed. Set SHIPROCKET_EMAIL and SHIPROCKET_PASSWORD." });

@@ -399,7 +399,10 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
 
   // Search & Filtering State
   const [searchQuery, setSearchQuery] = useState('');
-  const [orderFilter, setOrderFilter] = useState<'All' | 'Pending' | 'Production' | 'Packed' | 'Shipped' | 'Exceptions'>('All');
+  const [orderFilter, setOrderFilter] = useState<'All' | 'Needs Attention' | 'Production' | 'Packed' | 'Shipped' | 'Out for Delivery' | 'Delivered' | 'Exceptions' | 'Cancelled' | 'Refunds'>('All');
+  const [orderDateFilter, setOrderDateFilter] = useState<'all' | 'today' | '7d' | '30d'>('all');
+  const [orderPaymentFilter, setOrderPaymentFilter] = useState<'all' | 'paid' | 'pending' | 'refunded'>('all');
+  const [orderSort, setOrderSort] = useState<'newest' | 'oldest' | 'fifo' | 'highest'>('newest');
   const [dispatchFilter, setDispatchFilter] = useState<'All' | 'Needs Dispatch' | 'AWB Pending' | 'Pickup Scheduled' | 'In Transit' | 'Delivered' | 'Exceptions'>('All');
   const [dispatchSearch, setDispatchSearch] = useState('');
   const [productionStageTab, setProductionStageTab] = useState<'print' | 'shipment' | 'delivery'>('print');
@@ -1546,21 +1549,68 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
     };
   }, [realOrders, exceptionOrders]);
 
-  // ── Filtered Orders Workspace ───────────────────────────────────────────────
+  // ── Filtered & Sorted Orders Workspace ──────────────────────────────────────
+  const orderFilterCounts = useMemo(() => {
+    const isNeedsAttention = (o: any) =>
+      ['Pending', 'Payment Verified', 'WhatsApp Order', 'Exception', 'Refund Requested'].includes(o.status) ||
+      !o.shippingDetails?.pincode ||
+      !o.shippingDetails?.phone;
+    return {
+      All: orders.length,
+      'Needs Attention': orders.filter(isNeedsAttention).length,
+      Production: orders.filter(o => ['Processing', 'Production'].includes(o.status)).length,
+      Packed: orders.filter(o => o.status === 'Packed').length,
+      Shipped: orders.filter(o => o.status === 'Shipped').length,
+      'Out for Delivery': orders.filter(o => o.status === 'Out for Delivery').length,
+      Delivered: orders.filter(o => o.status === 'Delivered').length,
+      Exceptions: exceptionOrders.length,
+      Cancelled: orders.filter(o => o.status === 'Cancelled').length,
+      Refunds: orders.filter(o => ['Refund Requested', 'Refunded'].includes(o.status)).length
+    };
+  }, [orders, exceptionOrders]);
+
   const filteredOrders = useMemo(() => {
-    return orders.filter(o => {
-      if (orderFilter === 'Pending') {
-        if (!['Pending', 'Payment Verified', 'WhatsApp Order'].includes(o.status)) return false;
+    const now = Date.now();
+    const filtered = orders.filter(o => {
+      if (orderFilter === 'Needs Attention') {
+        const needsAttn =
+          ['Pending', 'Payment Verified', 'WhatsApp Order', 'Exception', 'Refund Requested'].includes(o.status) ||
+          !o.shippingDetails?.pincode ||
+          !o.shippingDetails?.phone;
+        if (!needsAttn) return false;
       } else if (orderFilter === 'Production') {
         if (!['Processing', 'Production'].includes(o.status)) return false;
-      } else if (orderFilter === 'Quality Check') {
-        if (o.status !== 'Quality Check') return false;
       } else if (orderFilter === 'Packed') {
         if (o.status !== 'Packed') return false;
       } else if (orderFilter === 'Shipped') {
-        if (!['Shipped', 'Out for Delivery', 'Delivered'].includes(o.status)) return false;
+        if (o.status !== 'Shipped') return false;
+      } else if (orderFilter === 'Out for Delivery') {
+        if (o.status !== 'Out for Delivery') return false;
+      } else if (orderFilter === 'Delivered') {
+        if (o.status !== 'Delivered') return false;
       } else if (orderFilter === 'Exceptions') {
         if (!exceptionOrders.some(ex => ex.id === o.id)) return false;
+      } else if (orderFilter === 'Cancelled') {
+        if (o.status !== 'Cancelled') return false;
+      } else if (orderFilter === 'Refunds') {
+        if (!['Refund Requested', 'Refunded'].includes(o.status)) return false;
+      }
+
+      if (orderDateFilter !== 'all') {
+        const createdMs = new Date(o.createdAt).getTime();
+        if (orderDateFilter === 'today') {
+          if (new Date(o.createdAt).toDateString() !== new Date().toDateString()) return false;
+        } else if (orderDateFilter === '7d') {
+          if (now - createdMs > 7 * 24 * 60 * 60 * 1000) return false;
+        } else if (orderDateFilter === '30d') {
+          if (now - createdMs > 30 * 24 * 60 * 60 * 1000) return false;
+        }
+      }
+
+      if (orderPaymentFilter !== 'all') {
+        if (orderPaymentFilter === 'refunded' && !['Refund Requested', 'Refunded'].includes(o.status)) return false;
+        if (orderPaymentFilter === 'pending' && o.status !== 'Pending') return false;
+        if (orderPaymentFilter === 'paid' && (o.status === 'Pending' || ['Refund Requested', 'Refunded', 'Cancelled'].includes(o.status))) return false;
       }
 
       if (searchQuery.trim()) {
@@ -1568,14 +1618,28 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
         const matchesId = o.id.toLowerCase().includes(q);
         const matchesName = (o.shippingDetails?.fullName || '').toLowerCase().includes(q);
         const matchesPhone = (o.shippingDetails?.phone || '').includes(q);
-        const matchesCity = (o.shippingDetails?.city || '').toLowerCase().includes(q);
-        const matchesAwb = (o.trackingNumber || '').toLowerCase().includes(q);
-        if (!matchesId && !matchesName && !matchesPhone && !matchesCity && !matchesAwb) return false;
+        if (!matchesId && !matchesName && !matchesPhone) return false;
       }
 
       return true;
     });
-  }, [orders, orderFilter, searchQuery, exceptionOrders]);
+
+    return [...filtered].sort((a, b) => {
+      if (orderSort === 'oldest') {
+        return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+      }
+      if (orderSort === 'fifo') {
+        const aWait = ['Pending', 'Payment Verified', 'Production', 'Packed'].includes(a.status) ? 0 : 1;
+        const bWait = ['Pending', 'Payment Verified', 'Production', 'Packed'].includes(b.status) ? 0 : 1;
+        if (aWait !== bWait) return aWait - bWait;
+        return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+      }
+      if (orderSort === 'highest') {
+        return Number(b.grandTotal || 0) - Number(a.grandTotal || 0);
+      }
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
+  }, [orders, orderFilter, orderDateFilter, orderPaymentFilter, orderSort, searchQuery, exceptionOrders]);
 
   const handleCopy = (text: string, id: string) => {
     navigator.clipboard.writeText(text);
@@ -2242,7 +2306,7 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                 
                 {/* 1. New Orders */}
                 <div 
-                  onClick={() => { setActiveNav('orders'); setOrderFilter('Pending'); }}
+                  onClick={() => { setActiveNav('orders'); setOrderFilter('Needs Attention'); }}
                   className="bg-white border border-[#E2E8F0] border-t-2 border-t-amber-500 hover:border-slate-300 p-4 rounded-lg shadow-[0_1px_2px_rgba(16,24,40,0.04)] cursor-pointer transition-all space-y-1"
                 >
                   <div className="flex items-center justify-between">
@@ -2544,29 +2608,80 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
           {activeNav === 'orders' && (
             <div className="space-y-4">
               
-              {/* Filter Tabs & Bulk Actions Bar */}
-              <div className="bg-white border border-neutral-200 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+              {/* Filter Tabs, Date/Payment/Sort Controls & Bulk Actions Bar */}
+              <div className="bg-white border border-neutral-200 rounded-2xl p-3 space-y-3 shadow-2xs">
                 
                 {/* Filter Tabs */}
                 <div className="flex flex-wrap gap-1.5 text-xs font-medium">
-                  {(['All', 'Pending', 'Production', 'Packed', 'Shipped', 'Exceptions'] as const).map((filter) => (
-                    <button
-                      key={filter}
-                      onClick={() => setOrderFilter(filter)}
-                      className={`px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
-                        orderFilter === filter 
-                          ? 'bg-[#2C7BE5] text-white font-semibold' 
-                          : 'bg-[#FAF8F5] text-neutral-600 hover:text-black hover:bg-neutral-100'
-                      }`}
-                    >
-                      {filter}
-                      {filter === 'Exceptions' && exceptionOrders.length > 0 && (
-                        <span className="ml-1.5 px-1.5 py-0.2 rounded-full text-[9px] bg-rose-600 text-white font-bold">
-                          {exceptionOrders.length}
+                  {(['All', 'Needs Attention', 'Production', 'Packed', 'Shipped', 'Out for Delivery', 'Delivered', 'Exceptions', 'Cancelled', 'Refunds'] as const).map((filter) => {
+                    const count = orderFilterCounts[filter] ?? 0;
+                    return (
+                      <button
+                        key={filter}
+                        onClick={() => setOrderFilter(filter)}
+                        className={`px-3 py-1.5 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 ${
+                          orderFilter === filter 
+                            ? 'bg-[#2C7BE5] text-white font-semibold' 
+                            : 'bg-[#FAF8F5] text-neutral-600 hover:text-black hover:bg-neutral-100'
+                        }`}
+                      >
+                        <span>{filter}</span>
+                        <span className={`px-1.5 py-0.2 rounded-full text-[9px] font-bold ${
+                          filter === 'Exceptions' && count > 0
+                            ? 'bg-rose-600 text-white'
+                            : orderFilter === filter
+                            ? 'bg-white/20 text-white'
+                            : 'bg-neutral-200/70 text-neutral-600'
+                        }`}>
+                          {count}
                         </span>
-                      )}
-                    </button>
-                  ))}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Search, Date Range, Payment Status & Sort Bar */}
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-neutral-100 text-xs">
+                  <div className="relative flex-1 min-w-[200px]">
+                    <Search className="h-3.5 w-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search Order ID, customer name, or phone..."
+                      className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-neutral-200 bg-[#FAF8F5] text-xs outline-none focus:border-[#2C7BE5] focus:bg-white"
+                    />
+                  </div>
+                  <select
+                    value={orderDateFilter}
+                    onChange={(e) => setOrderDateFilter(e.target.value as any)}
+                    className="px-2.5 py-1.5 rounded-xl border border-neutral-200 bg-[#FAF8F5] text-xs font-medium text-neutral-700 outline-none focus:border-[#2C7BE5] cursor-pointer"
+                  >
+                    <option value="all">All Dates</option>
+                    <option value="today">Today</option>
+                    <option value="7d">Last 7 Days</option>
+                    <option value="30d">Last 30 Days</option>
+                  </select>
+                  <select
+                    value={orderPaymentFilter}
+                    onChange={(e) => setOrderPaymentFilter(e.target.value as any)}
+                    className="px-2.5 py-1.5 rounded-xl border border-neutral-200 bg-[#FAF8F5] text-xs font-medium text-neutral-700 outline-none focus:border-[#2C7BE5] cursor-pointer"
+                  >
+                    <option value="all">All Payments</option>
+                    <option value="paid">Prepaid / Verified</option>
+                    <option value="pending">Pending</option>
+                    <option value="refunded">Refunded</option>
+                  </select>
+                  <select
+                    value={orderSort}
+                    onChange={(e) => setOrderSort(e.target.value as any)}
+                    className="px-2.5 py-1.5 rounded-xl border border-neutral-200 bg-[#FAF8F5] text-xs font-medium text-neutral-700 outline-none focus:border-[#2C7BE5] cursor-pointer"
+                  >
+                    <option value="newest">Sort: Newest</option>
+                    <option value="oldest">Sort: Oldest</option>
+                    <option value="fifo">Sort: Oldest Waiting (FIFO)</option>
+                    <option value="highest">Sort: Highest Value</option>
+                  </select>
                 </div>
 
                 {/* Bulk Actions Banner */}
@@ -2726,7 +2841,7 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                               <td className="py-3 px-3">
                                 <div className="font-mono font-bold text-neutral-900">₹{order.grandTotal}</div>
                                 <div className="text-[10px] text-emerald-700 font-medium">
-                                  {order.transactionId ? 'Prepaid' : 'Verified'}
+                                  {order.status === 'Refunded' ? 'Refunded' : order.status === 'Pending' ? 'Pending' : 'Prepaid'} · {String(order.transactionId || '').startsWith('SIM-') ? 'Simulated' : String(order.id).startsWith('KRIA-WA-') ? 'WhatsApp' : 'Razorpay'}
                                 </div>
                               </td>
 
@@ -2743,31 +2858,24 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                                   const isPickup = hasAwb && Boolean(order.pickupScheduled);
                                   let stateLabel = 'Not Created';
                                   let badgeTone = 'bg-neutral-100 text-neutral-600 border-neutral-200';
-                                  if (order.status === 'Cancelled') { stateLabel = 'Cancelled'; badgeTone = 'bg-neutral-100 text-neutral-600 border-neutral-200'; }
-                                  else if (order.status === 'Refund Requested' || order.status === 'Refunded') { stateLabel = 'Refund Pending'; badgeTone = 'bg-orange-50 text-orange-800 border-orange-200'; }
-                                  else if (order.status === 'Exception') { stateLabel = 'Exception'; badgeTone = 'bg-rose-50 text-rose-700 border-rose-200'; }
+                                  if (order.status === 'Exception') { stateLabel = 'Exception'; badgeTone = 'bg-rose-50 text-rose-700 border-rose-200'; }
                                   else if (order.status === 'Delivered') { stateLabel = 'Delivered'; badgeTone = 'bg-emerald-50 text-emerald-800 border-emerald-200'; }
                                   else if (order.status === 'Out for Delivery') { stateLabel = 'Out for Delivery'; badgeTone = 'bg-blue-50 text-blue-700 border-blue-200'; }
                                   else if (order.status === 'Shipped') { stateLabel = 'Shipped'; badgeTone = 'bg-blue-50 text-blue-700 border-blue-200'; }
                                   else if (isPickup) { stateLabel = 'Pickup Scheduled'; badgeTone = 'bg-blue-50 text-blue-700 border-blue-200'; }
                                   else if (hasAwb) { stateLabel = 'AWB Assigned'; badgeTone = 'bg-emerald-50 text-emerald-800 border-emerald-200'; }
-                                  else if (shipId) { stateLabel = 'Shipment Created'; badgeTone = 'bg-purple-50 text-purple-800 border-purple-200'; }
+                                  else if (shipId) { stateLabel = 'AWB Pending'; badgeTone = 'bg-purple-50 text-purple-800 border-purple-200'; }
 
                                   return (
-                                    <div className="space-y-1">
+                                    <div className="space-y-0.5">
                                       <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold border ${badgeTone}`}>
                                         {stateLabel}
                                       </span>
-                                      <div className={`font-mono text-[11px] font-bold ${hasAwb ? 'text-neutral-900' : 'text-neutral-400 font-normal'}`}>
-                                        {hasAwb ? order.trackingNumber : (shipId ? 'AWB Pending' : 'No AWB')}
-                                      </div>
-                                      <div className="text-[10px] text-neutral-500">
-                                        {hasAwb
-                                          ? `${order.courierName || 'Shiprocket'}${shipId ? ` · ${shipId}` : ''}`
-                                          : shipId
-                                          ? `Shipment ID: ${shipId}`
-                                          : 'No shipment ID · No courier'}
-                                      </div>
+                                      {hasAwb && (
+                                        <div className="font-mono text-[10px] text-neutral-500">
+                                          {order.trackingNumber}
+                                        </div>
+                                      )}
                                     </div>
                                   );
                                 })()}
@@ -4461,9 +4569,22 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
 
               {/* 5. Shipment Card */}
               <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-2xs">
-                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
-                  Shipment
-                </span>
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                    Shipment
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsDrawerOpen(false);
+                      setActiveNav('logistics');
+                      setDispatchSearch(selectedOrder.id);
+                    }}
+                    className="text-[11px] font-semibold text-[#2C7BE5] hover:underline cursor-pointer"
+                  >
+                    View in Dispatch →
+                  </button>
+                </div>
                 <div className="space-y-1.5 text-xs">
                   <div className="flex justify-between text-slate-600">
                     <span>Courier</span>
