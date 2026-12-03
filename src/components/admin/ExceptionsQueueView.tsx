@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { AlertTriangle, CheckCircle, Search, Filter, MessageSquare, ArrowRight, X, Clock, AlertCircle } from 'lucide-react';
+import { deriveOrderExceptions } from '../../lib/exceptions';
 
 interface ExceptionsQueueViewProps {
   orders: any[];
@@ -21,114 +22,8 @@ export default function ExceptionsQueueView({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  // Derive deduplicated exceptions list from orders (1 primary exception per order)
-  const exceptions = useMemo(() => {
-    const list: any[] = [];
-
-    for (const o of orders) {
-      if (['Cancelled', 'Refunded', 'Refund Requested'].includes(o.status)) continue;
-      const createdAt = new Date(o.createdAt || Date.now()).getTime();
-      const ageHours = Math.round((Date.now() - createdAt) / (1000 * 60 * 60));
-      const customerName = o.shippingDetails?.fullName || o.shippingDetails?.name || 'Customer';
-      const phone = o.shippingDetails?.phone || '';
-
-      // 1. Missing phone/pincode
-      if (!o.shippingDetails?.pincode || !o.shippingDetails?.phone) {
-        list.push({
-          id: `${o.id}-address`,
-          orderId: o.id,
-          order: o,
-          type: 'waiting_customer',
-          label: !o.shippingDetails?.pincode ? 'Missing Destination PIN Code' : 'Incomplete Delivery Address / Phone',
-          severity: 'high',
-          age: `${ageHours}h ago`,
-          ageHours,
-          suggestedAction: 'Open order drawer to enter valid 6-digit PIN & phone number.',
-          customerName,
-          phone
-        });
-        continue;
-      }
-
-      // 2. Unverified payment
-      if (o.status === 'Pending' && !o.transactionId) {
-        list.push({
-          id: `${o.id}-payment`,
-          orderId: o.id,
-          order: o,
-          type: 'payment_mismatch',
-          label: 'Uncaptured Razorpay Payment',
-          severity: 'critical',
-          age: `${ageHours}h ago`,
-          ageHours,
-          suggestedAction: 'Verify bank settlement or run payment recovery check.',
-          customerName,
-          phone
-        });
-        continue;
-      }
-
-      // 3. Explicit order exception status
-      if (o.status === 'Exception') {
-        list.push({
-          id: `${o.id}-exception`,
-          orderId: o.id,
-          order: o,
-          type: 'shiprocket_error',
-          label: 'Order Marked as Exception',
-          severity: 'high',
-          age: `${ageHours}h ago`,
-          ageHours,
-          suggestedAction: 'Open order drawer to resolve shipping or address blocker.',
-          customerName,
-          phone
-        });
-        continue;
-      }
-
-      // 4. Overdue unfulfilled order (> 48 hours)
-      if (ageHours > 48 && !['Shipped', 'Out for Delivery', 'Delivered', 'Cancelled', 'Refunded', 'Refund Requested', 'Exception'].includes(o.status)) {
-        list.push({
-          id: `${o.id}-overdue`,
-          orderId: o.id,
-          order: o,
-          type: 'overdue_production',
-          label: 'Fulfillment Delayed (>48h)',
-          severity: 'high',
-          age: `${ageHours}h ago`,
-          ageHours,
-          suggestedAction: 'Fast-track through UV printer and laser cut lane today.',
-          customerName,
-          phone
-        });
-        continue;
-      }
-
-      // 5. Low-res photo or face crop flags in cart items
-      if (Array.isArray(o.cart)) {
-        const flaggedItem = o.cart.find((item: any) => item.flaggedForLowRes || item.flaggedForFaceCrop);
-        if (flaggedItem) {
-          list.push({
-            id: `${o.id}-photo`,
-            orderId: o.id,
-            order: o,
-            type: flaggedItem.flaggedForLowRes ? 'low_resolution' : 'face_edge',
-            label: flaggedItem.flaggedForLowRes ? 'Low Resolution Photo' : 'Face Cutoff Risk',
-            severity: flaggedItem.flaggedForLowRes ? 'medium' : 'high',
-            age: `${ageHours}h ago`,
-            ageHours,
-            suggestedAction: flaggedItem.flaggedForLowRes
-              ? 'Request high-res uncompressed image from customer.'
-              : 'Use CMS Crop Editor to widen safe margin or print Raw Original.',
-            customerName,
-            phone
-          });
-        }
-      }
-    }
-
-    return list;
-  }, [orders]);
+  // Shared single source of truth for exceptions (1 primary exception per order)
+  const exceptions = useMemo(() => deriveOrderExceptions(orders), [orders]);
 
   const filteredExceptions = useMemo(() => {
     return exceptions.filter((ex) => {

@@ -21,6 +21,7 @@ import RefundsReplacementsView from './admin/RefundsReplacementsView';
 import OffersCouponsView from './admin/OffersCouponsView';
 import ExecutiveAnalyticsView from './admin/ExecutiveAnalyticsView';
 import FullSettingsView from './admin/FullSettingsView';
+import { deriveOrderExceptions, computeDashboardKpis } from '../lib/exceptions';
 
 interface AdminDashboardProps {
   onBackToHome: () => void;
@@ -1504,30 +1505,8 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
     return orders.filter(o => o.status === 'Refunded' || o.id.startsWith('KRIA-REP-')).length;
   }, [orders]);
 
-  // ── Exceptions Detection (Single Source of Truth: Actionable Blockers Only) ─
-  const exceptionOrders = useMemo(() => {
-    return orders.filter(o => {
-      if (['Cancelled', 'Refunded', 'Refund Requested'].includes(o.status)) return false;
-      const isUnverifiedPayment = o.status === 'Pending' && !o.transactionId;
-      const isIncompleteAddress = !o.shippingDetails?.pincode || !o.shippingDetails?.phone;
-      const isExplicitException = o.status === 'Exception';
-      return isUnverifiedPayment || isIncompleteAddress || isExplicitException;
-    }).map(o => {
-      let reason = 'Address or fulfillment check required';
-      let severity: 'high' | 'medium' | 'low' = 'high';
-
-      if (o.status === 'Pending' && !o.transactionId) {
-        reason = 'Payment unverified · Awaiting Razorpay confirmation';
-      } else if (!o.shippingDetails?.pincode || !o.shippingDetails?.phone) {
-        reason = !o.shippingDetails?.pincode
-          ? 'Missing destination PIN code'
-          : 'Missing customer phone number';
-      } else if (o.status === 'Exception') {
-        reason = 'Shipment / address exception · Action required';
-      }
-      return { ...o, exceptionReason: reason, exceptionSeverity: severity, exceptionCategory: 'action' as const };
-    });
-  }, [orders]);
+  // ── Exceptions Detection (Shared Single Source of Truth) ────────────────────
+  const exceptionOrders = useMemo(() => deriveOrderExceptions(orders), [orders]);
 
   // ── 5 KPIs Computation (Revenue strictly real; pipeline shows real or Test Mode) ─
   const realOrders = useMemo(
@@ -1535,44 +1514,7 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
     [orders]
   );
 
-  const kpis = useMemo(() => {
-    const todayStr = new Date().toDateString();
-    const pipelineSource = realOrders.length > 0 ? realOrders : orders;
-    const newOrders = pipelineSource.filter(o => ['Pending', 'Payment Verified', 'WhatsApp Order'].includes(o.status));
-    const inProduction = pipelineSource.filter(o => ['Processing', 'Production', 'Quality Check'].includes(o.status));
-    const readyToShip = pipelineSource.filter(o => o.status === 'Packed');
-    const shippedToday = pipelineSource.filter(o => {
-      if (realOrders.length === 0) {
-        return ['Shipped', 'Out for Delivery', 'Delivered'].includes(o.status);
-      }
-      const shippedHist = (o.history || []).find((h: any) =>
-        ['Shipped', 'Courier Pickup Confirmed'].includes(String(h.status || ''))
-      );
-      if (shippedHist?.timestamp) {
-        return new Date(shippedHist.timestamp).toDateString() === todayStr;
-      }
-      return ['Shipped', 'Out for Delivery', 'Delivered'].includes(o.status) && new Date(o.createdAt).toDateString() === todayStr;
-    });
-    const todayOrders = realOrders.filter(o => new Date(o.createdAt).toDateString() === todayStr);
-    const verifiedTodayOrders = todayOrders.filter(
-      o => !['Pending', 'Cancelled', 'Refunded', 'Exception'].includes(o.status) && Boolean(o.transactionId)
-    );
-    const todayRevenue = verifiedTodayOrders.reduce((sum, o) => sum + (o.grandTotal || 0), 0);
-
-    return {
-      newOrdersCount: newOrders.length,
-      newOrdersValue: realOrders.length > 0 ? newOrders.reduce((s, o) => s + (o.grandTotal || 0), 0) : 0,
-      inProductionCount: inProduction.length,
-      readyToShipCount: readyToShip.length,
-      shippedTodayCount: shippedToday.length,
-      exceptionsCount: realOrders.length > 0
-        ? exceptionOrders.filter(o => !o.isTest && !String(o.id).startsWith('TEST-')).length
-        : exceptionOrders.length,
-      todayRevenue,
-      todayOrdersCount: todayOrders.length,
-      isTestModeOnly: realOrders.length === 0 && orders.length > 0
-    };
-  }, [realOrders, orders, exceptionOrders]);
+  const kpis = useMemo(() => computeDashboardKpis(orders, exceptionOrders), [orders, exceptionOrders]);
 
   // ── Filtered & Sorted Orders Workspace ──────────────────────────────────────
   const orderFilterCounts = useMemo(() => {
@@ -1614,7 +1556,7 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
       } else if (orderFilter === 'Delivered') {
         if (o.status !== 'Delivered') return false;
       } else if (orderFilter === 'Exceptions') {
-        if (!exceptionOrders.some(ex => ex.id === o.id)) return false;
+        if (!exceptionOrders.some(ex => ex.orderId === o.id)) return false;
       } else if (orderFilter === 'Cancelled') {
         if (o.status !== 'Cancelled') return false;
       } else if (orderFilter === 'Refunds') {
@@ -2406,11 +2348,8 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
 
               </div>
 
-              {/* Persistent Exception Queue Card (Separated: Action Required vs Review Required) */}
-              {exceptionOrders.length > 0 && (() => {
-                const actionItems = exceptionOrders.filter(ex => ex.exceptionCategory === 'action');
-                const reviewItems = exceptionOrders.filter(ex => ex.exceptionCategory === 'review');
-                return (
+              {/* Persistent Exception Queue Card (Single Source of Truth) */}
+              {exceptionOrders.length > 0 && (
                 <div className="bg-white border border-rose-200 rounded-2xl p-5 shadow-2xs space-y-4">
                   <div className="flex items-center justify-between border-b border-rose-100 pb-3">
                     <div className="flex items-center gap-2">
@@ -2427,68 +2366,35 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                     </button>
                   </div>
 
-                  {actionItems.length > 0 && (
-                    <div className="space-y-1.5">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-rose-700">
-                        Action Required ({actionItems.length})
+                  <div className="divide-y divide-rose-50 text-xs border border-rose-100 rounded-xl overflow-hidden">
+                    {exceptionOrders.map((ex) => (
+                      <div key={ex.id} className="py-2.5 px-3 flex flex-wrap items-center justify-between gap-3 bg-rose-50/30 hover:bg-rose-50/60 transition-colors">
+                        <div className="flex items-center gap-2.5 flex-wrap">
+                          <span className="font-mono font-bold text-slate-900">#{ex.orderId}</span>
+                          <span className="text-slate-700 font-medium">{ex.customerName}</span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 text-rose-800 border border-rose-200">
+                            {ex.exceptionReason}
+                          </span>
+                          {ex.secondaryWarnings.length > 0 && (
+                            <span className="text-[10px] text-amber-700 font-medium">
+                              +{ex.secondaryWarnings.join(', ')}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-slate-500 font-mono text-[11px]">₹{ex.order?.grandTotal ?? 0}</span>
+                          <button
+                            onClick={() => openDrawerForOrder(ex.order)}
+                            className="px-3 py-1 bg-[#2C7BE5] hover:bg-[#1E68D0] text-white text-[11px] font-semibold rounded-lg transition-colors cursor-pointer"
+                          >
+                            Open Order →
+                          </button>
+                        </div>
                       </div>
-                      <div className="divide-y divide-rose-50 text-xs border border-rose-100 rounded-xl overflow-hidden">
-                        {actionItems.map((ex) => (
-                          <div key={ex.id} className="py-2.5 px-3 flex flex-wrap items-center justify-between gap-3 bg-rose-50/30 hover:bg-rose-50/60 transition-colors">
-                            <div className="flex items-center gap-2.5 flex-wrap">
-                              <span className="font-mono font-bold text-slate-900">#{ex.id}</span>
-                              <span className="text-slate-700 font-medium">{ex.shippingDetails?.fullName}</span>
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 text-rose-800 border border-rose-200">
-                                {ex.exceptionReason}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <span className="text-slate-500 font-mono text-[11px]">₹{ex.grandTotal}</span>
-                              <button
-                                onClick={() => openDrawerForOrder(ex)}
-                                className="px-3 py-1 bg-[#2C7BE5] hover:bg-[#1E68D0] text-white text-[11px] font-semibold rounded-lg transition-colors cursor-pointer"
-                              >
-                                Open Order →
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {reviewItems.length > 0 && (
-                    <div className="space-y-1.5">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-amber-700">
-                        Review Required ({reviewItems.length})
-                      </div>
-                      <div className="divide-y divide-slate-100 text-xs border border-slate-200 rounded-xl overflow-hidden">
-                        {reviewItems.map((ex) => (
-                          <div key={ex.id} className="py-2.5 px-3 flex flex-wrap items-center justify-between gap-3 bg-slate-50/40 hover:bg-slate-50 transition-colors">
-                            <div className="flex items-center gap-2.5 flex-wrap">
-                              <span className="font-mono font-bold text-slate-900">#{ex.id}</span>
-                              <span className="text-slate-700 font-medium">{ex.shippingDetails?.fullName}</span>
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-                                {ex.exceptionReason}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <span className="text-slate-500 font-mono text-[11px]">₹{ex.grandTotal}</span>
-                              <button
-                                onClick={() => openDrawerForOrder(ex)}
-                                className="px-3 py-1 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-[11px] font-semibold rounded-lg transition-colors cursor-pointer"
-                              >
-                                Open Order →
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                    ))}
+                  </div>
                 </div>
-                );
-              })()}
+              )}
 
               {/* Next Up: 5 Oldest Orders Waiting to be Printed */}
               <div className="bg-white border border-neutral-200 rounded-3xl p-6 shadow-2xs space-y-4">
