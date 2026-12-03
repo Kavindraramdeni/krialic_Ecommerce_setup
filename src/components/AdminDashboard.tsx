@@ -405,6 +405,7 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
   const [orderSort, setOrderSort] = useState<'newest' | 'oldest' | 'fifo' | 'highest'>('newest');
   const [dispatchFilter, setDispatchFilter] = useState<'All' | 'Needs Dispatch' | 'AWB Pending' | 'Pickup Scheduled' | 'In Transit' | 'Delivered' | 'Exceptions'>('All');
   const [dispatchSearch, setDispatchSearch] = useState('');
+  const [dispatchSort, setDispatchSort] = useState<'newest' | 'oldest' | 'status'>('newest');
   const [productionStageTab, setProductionStageTab] = useState<'print' | 'shipment' | 'delivery'>('print');
   const [logisticsFilter, setLogisticsFilter] = useState<'all' | 'needs_shipment' | 'needs_pickup' | 'in_transit'>('all');
 
@@ -3276,33 +3277,54 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
             const counts = {
               awaitingCreation: dispatchOrders.filter((o) => o.status === 'Packed' && !getShipIdFn(o) && !hasAwbFn(o) && !isShippingException(o)).length,
               awbPending: dispatchOrders.filter((o) => o.status === 'Packed' && getShipIdFn(o) && !hasAwbFn(o) && !isShippingException(o)).length,
-              pickupScheduled: dispatchOrders.filter((o) => o.status === 'Packed' && hasAwbFn(o) && !isShippingException(o)).length,
+              pickupScheduled: dispatchOrders.filter((o) => o.status === 'Packed' && isPickupFn(o) && !isShippingException(o)).length,
               inTransit: dispatchOrders.filter((o) => o.status === 'Shipped' || o.status === 'Out for Delivery').length,
               delivered: dispatchOrders.filter((o) => o.status === 'Delivered').length,
               exceptions: dispatchOrders.filter(isShippingException).length
             };
 
-            const visibleDispatchOrders = dispatchOrders.filter((o) => {
-              if (dispatchFilter !== 'All') {
-                const cat = classifyDispatch(o);
-                if (dispatchFilter === 'Needs Dispatch' && !(o.status === 'Packed' && !getShipIdFn(o) && !hasAwbFn(o) && !isShippingException(o))) return false;
-                if (dispatchFilter === 'AWB Pending' && !(o.status === 'Packed' && getShipIdFn(o) && !hasAwbFn(o) && !isShippingException(o))) return false;
-                if (dispatchFilter === 'Pickup Scheduled' && !(o.status === 'Packed' && hasAwbFn(o) && !isShippingException(o))) return false;
-                if (dispatchFilter === 'In Transit' && cat !== 'In Transit') return false;
-                if (dispatchFilter === 'Delivered' && cat !== 'Delivered') return false;
-                if (dispatchFilter === 'Exceptions' && cat !== 'Exceptions') return false;
-              }
-              if (dispatchSearch.trim()) {
-                const q = dispatchSearch.toLowerCase().trim();
-                const matchId = o.id.toLowerCase().includes(q);
-                const matchName = (o.shippingDetails?.fullName || '').toLowerCase().includes(q);
-                const matchAwb = (o.trackingNumber || '').toLowerCase().includes(q);
-                const matchShipId = String(getShipIdFn(o)).toLowerCase().includes(q);
-                const matchPin = (o.shippingDetails?.pincode || '').includes(q);
-                if (!matchId && !matchName && !matchAwb && !matchShipId && !matchPin) return false;
-              }
-              return true;
-            });
+            const visibleDispatchOrders = dispatchOrders
+              .filter((o) => {
+                if (dispatchFilter !== 'All') {
+                  const cat = classifyDispatch(o);
+                  if (dispatchFilter === 'Needs Dispatch' && !(o.status === 'Packed' && !getShipIdFn(o) && !hasAwbFn(o) && !isShippingException(o))) return false;
+                  if (dispatchFilter === 'AWB Pending' && !(o.status === 'Packed' && getShipIdFn(o) && !hasAwbFn(o) && !isShippingException(o))) return false;
+                  if (dispatchFilter === 'Pickup Scheduled' && !(o.status === 'Packed' && isPickupFn(o) && !isShippingException(o))) return false;
+                  if (dispatchFilter === 'In Transit' && cat !== 'In Transit') return false;
+                  if (dispatchFilter === 'Delivered' && cat !== 'Delivered') return false;
+                  if (dispatchFilter === 'Exceptions' && cat !== 'Exceptions') return false;
+                }
+                if (dispatchSearch.trim()) {
+                  const q = dispatchSearch.toLowerCase().trim();
+                  const matchId = o.id.toLowerCase().includes(q);
+                  const matchName = (o.shippingDetails?.fullName || '').toLowerCase().includes(q);
+                  const matchAwb = (o.trackingNumber || '').toLowerCase().includes(q);
+                  const matchShipId = String(getShipIdFn(o)).toLowerCase().includes(q);
+                  const matchPin = (o.shippingDetails?.pincode || '').includes(q);
+                  if (!matchId && !matchName && !matchAwb && !matchShipId && !matchPin) return false;
+                }
+                return true;
+              })
+              .sort((a, b) => {
+                if (dispatchSort === 'oldest') {
+                  return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+                }
+                if (dispatchSort === 'status') {
+                  const rank = (o: any) => {
+                    if (isShippingException(o)) return 0;
+                    if (o.status === 'Packed' && !getShipIdFn(o) && !hasAwbFn(o)) return 1;
+                    if (o.status === 'Packed' && getShipIdFn(o) && !hasAwbFn(o)) return 2;
+                    if (o.status === 'Packed' && hasAwbFn(o) && !isPickupFn(o)) return 3;
+                    if (o.status === 'Packed' && isPickupFn(o)) return 4;
+                    if (o.status === 'Shipped') return 5;
+                    if (o.status === 'Out for Delivery') return 6;
+                    if (o.status === 'Delivered') return 7;
+                    return 8;
+                  };
+                  return rank(a) - rank(b);
+                }
+                return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+              });
 
             const renderDispatchAction = (order: any) => {
               const hasAwb = hasAwbFn(order);
@@ -3448,19 +3470,30 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                     </button>
                   ))}
                 </div>
-                <div className="relative w-full sm:w-64">
-                  <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={dispatchSearch}
-                    onChange={(e) => setDispatchSearch(e.target.value)}
-                    placeholder="Search order, name, AWB, shipment ID, PIN..."
-                    className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs outline-none focus:border-[#2C7BE5] focus:bg-white"
-                  />
+                <div className="flex items-center gap-2 w-full sm:w-auto">
+                  <div className="relative flex-1 sm:w-64">
+                    <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={dispatchSearch}
+                      onChange={(e) => setDispatchSearch(e.target.value)}
+                      placeholder="Search order, name, AWB, shipment ID, PIN..."
+                      className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs outline-none focus:border-[#2C7BE5] focus:bg-white"
+                    />
+                  </div>
+                  <select
+                    value={dispatchSort}
+                    onChange={(e) => setDispatchSort(e.target.value as any)}
+                    className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700 outline-none focus:border-[#2C7BE5] cursor-pointer"
+                  >
+                    <option value="newest">Sort: Newest</option>
+                    <option value="oldest">Sort: Oldest</option>
+                    <option value="status">Sort: Delivery Status</option>
+                  </select>
                 </div>
               </div>
 
-              {/* Desktop 6-Column Dispatch Table */}
+              {/* Desktop 7-Column Dispatch Table */}
               <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-2xs">
                 <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left">
@@ -3469,15 +3502,16 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                         <th className="py-3 px-4">Order</th>
                         <th className="py-3 px-4">Recipient</th>
                         <th className="py-3 px-4">Shipment</th>
-                        <th className="py-3 px-4">Courier</th>
-                        <th className="py-3 px-4">Status / Activity</th>
+                        <th className="py-3 px-4">Courier &amp; AWB</th>
+                        <th className="py-3 px-4">Status</th>
+                        <th className="py-3 px-4">Last Activity</th>
                         <th className="py-3 px-4 text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {visibleDispatchOrders.length === 0 ? (
                         <tr>
-                          <td colSpan={6} className="py-10 text-center text-slate-400">
+                          <td colSpan={7} className="py-10 text-center text-slate-400">
                             No shipments match the selected filter.
                           </td>
                         </tr>
@@ -3546,8 +3580,8 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                               <td className="py-3.5 px-4">
                                 {hasAwb ? (
                                   <div>
+                                    <div className="text-[11px] font-medium text-slate-800">{order.courierName || 'Shiprocket'}</div>
                                     <div className="font-mono font-bold text-slate-900 text-[11px]">{order.trackingNumber}</div>
-                                    <div className="text-[11px] text-slate-500">{order.courierName || 'Shiprocket'}</div>
                                   </div>
                                 ) : (
                                   <span className="text-[11px] text-slate-400">No AWB · No courier</span>
@@ -3557,9 +3591,9 @@ export default function AdminDashboard({ onBackToHome, adminToken, onUnauthorize
                                 <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold border ${getStatusBadge(shipmentStatus === 'Picked Up / In Transit' || shipmentStatus === 'Out for Delivery' || shipmentStatus === 'Pickup Scheduled' ? 'Shipped' : shipmentStatus === 'Delivered' ? 'Delivered' : shipmentStatus === 'Exception' ? 'Exception' : 'Packed')}`}>
                                   {shipmentStatus}
                                 </span>
-                                <div className="text-[11px] text-slate-500 mt-1">
-                                  {shortActivity}
-                                </div>
+                              </td>
+                              <td className="py-3.5 px-4 text-[11px] text-slate-600">
+                                {shortActivity}
                               </td>
                               <td className="py-3.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>
                                 {renderDispatchAction(order)}
