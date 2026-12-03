@@ -3354,36 +3354,38 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                 </button>
               </div>
 
-              {/* Status Badges & Timestamp Row (Matching Screenshot 3) */}
+              {/* Status Badges & Timestamp Row */}
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${getStatusBadge(selectedOrder.status)}`}>
                   {selectedOrder.status}
                 </span>
-                {selectedOrder.status === 'Paid' ? (
+                {!['Pending', 'WhatsApp Order', 'Cancelled'].includes(selectedOrder.status) ? (
                   <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                    Payment verified
+                    Paid
                   </span>
                 ) : (
                   <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-100 text-red-800 border border-red-200">
-                    Payment not verified
+                    Payment pending
                   </span>
                 )}
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-neutral-100 text-neutral-700 border border-neutral-200 font-mono">
                   {selectedOrder.transactionId?.startsWith('WA_') || selectedOrder.status === 'WhatsApp Order' ? 'WhatsApp order' : 'Razorpay Checkout'}
                 </span>
                 <span className="text-[11px] text-neutral-500 font-mono ml-auto">
-                  Ordered {getOrderAge(selectedOrder.createdAt)} · Ship by {getShipByDate(selectedOrder.createdAt)}
+                  {new Date(selectedOrder.createdAt || Date.now()).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                 </span>
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-5 space-y-5 text-xs bg-[#FAF8F5]/40">
+            <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs bg-[#F4F6F9]">
               
-              {/* Warning Banner 1: Payment Verification (Matching Screenshot 3) */}
-              {selectedOrder.status !== 'Paid' && (
+              {/* ════════════ LEVEL 1: PRIMARY (Status, Action, Product, Customer) ════════════ */}
+
+              {/* Warning Banner: Unverified Payment */}
+              {['Pending', 'WhatsApp Order'].includes(selectedOrder.status) && (
                 <div className="p-3.5 bg-[#FEF2F2] border border-[#FCA5A5] rounded-2xl flex items-center justify-between gap-3 text-xs text-[#991B1B] shadow-2xs">
                   <span className="font-medium leading-relaxed">
-                    Payment was not verified through Razorpay. Do not ship until it is confirmed.
+                    Payment is not verified yet. Confirm payment before packing or shipping.
                   </span>
                   <button
                     onClick={() => handleUpdateStatus(selectedOrder.id, 'Paid', 'Manual payment verification marked by staff.')}
@@ -3394,69 +3396,112 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                 </div>
               )}
 
-              {/* Warning Banner 2: Shiprocket AWB Assignment (Matching Screenshot 3) */}
-              {(!selectedOrder.trackingNumber || selectedOrder.trackingNumber === 'Pending Assignment') && (
-                <div className="p-3.5 bg-[#FFF7ED] border border-[#FED7AA] rounded-2xl flex items-center justify-between gap-3 text-xs text-[#9A3412] shadow-2xs">
-                  <span className="font-medium leading-relaxed">
-                    Shiprocket order created, but no courier or AWB is assigned yet.
-                  </span>
-                  <button
-                    onClick={() => handleSyncShiprocket(selectedOrder.id)}
-                    className="px-4 py-2 bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-bold rounded-full shrink-0 transition cursor-pointer shadow-xs"
-                  >
-                    Retry AWB assignment
-                  </button>
-                </div>
-              )}
+              {/* 1. Order Status & Primary Action Card */}
+              {(() => {
+                const isPrePack = ['Paid', 'Payment Verified', 'Processing', 'Production', 'Quality Check'].includes(selectedOrder.status);
+                const isPacked = selectedOrder.status === 'Packed';
+                const isShipped = ['Shipped', 'Out for Delivery'].includes(selectedOrder.status);
+                const isDelivered = selectedOrder.status === 'Delivered';
 
-              {/* ── FRAMES Section (Matching Screenshot 3) ── */}
-              <div className="space-y-3">
+                const stageBadge = isDelivered
+                  ? { text: 'Delivered', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200' }
+                  : isShipped
+                  ? { text: 'In transit', cls: 'bg-teal-100 text-teal-800 border-teal-200' }
+                  : isPacked
+                  ? { text: 'Ready for dispatch', cls: 'bg-indigo-100 text-indigo-800 border-indigo-200' }
+                  : isPrePack
+                  ? { text: 'Ready for packing', cls: 'bg-amber-100 text-amber-800 border-amber-200' }
+                  : { text: selectedOrder.status, cls: 'bg-slate-100 text-slate-700 border-slate-200' };
+
+                const progressPct = isDelivered ? 100 : isShipped ? 80 : isPacked ? 65 : isPrePack ? 45 : 20;
+
+                return (
+                  <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-2xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Order status</span>
+                      <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${stageBadge.cls}`}>
+                        {stageBadge.text}
+                      </span>
+                    </div>
+                    <div>
+                      <h4 className="text-base font-bold text-slate-900">
+                        {isDelivered ? 'Order delivered' : isShipped ? 'Shipment in transit' : isPacked ? 'Packed & ready for Shiprocket' : isPrePack ? 'Ready for packing' : selectedOrder.status}
+                      </h4>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        {isDelivered
+                          ? 'Customer has received the order.'
+                          : isShipped
+                          ? 'Courier has picked up the parcel.'
+                          : isPacked
+                          ? 'Create Shiprocket shipment and print AWB label.'
+                          : isPrePack
+                          ? 'Payment verified. Product is ready for final packing confirmation.'
+                          : 'Confirm payment to begin fulfillment.'}
+                      </p>
+                    </div>
+                    <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                      <div className="h-full bg-emerald-600 rounded-full transition-all duration-300" style={{ width: `${progressPct}%` }} />
+                    </div>
+                    {isPrePack && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          for (let i = 0; i < (selectedOrder.cart || []).length; i++) {
+                            await handleUpdateItemStatus(selectedOrder.id, i, 'packed');
+                          }
+                          await handleUpdateStatus(selectedOrder.id, 'Packed', 'Order confirmed packed by warehouse.');
+                        }}
+                        className="w-full py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-full transition cursor-pointer shadow-xs"
+                      >
+                        Mark as Packed
+                      </button>
+                    )}
+                    {isPacked && (
+                      <button
+                        type="button"
+                        onClick={() => handleSyncShiprocket(selectedOrder.id)}
+                        className="w-full py-2.5 bg-[#2C7BE5] hover:bg-[#1E68D0] text-white text-xs font-bold rounded-full transition cursor-pointer shadow-xs"
+                      >
+                        Create Shiprocket Shipment
+                      </button>
+                    )}
+                    {isShipped && (
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateStatus(selectedOrder.id, 'Delivered', 'Delivered to customer.')}
+                        className="w-full py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-full transition cursor-pointer shadow-xs"
+                      >
+                        Mark as Delivered
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {/* 2. Order Item(s) Card */}
+              <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-2xs">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-xs uppercase tracking-wider text-neutral-500 font-bold">
-                    FRAMES ({selectedOrder.cart?.length || 0})
+                  <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                    Order item{(selectedOrder.cart?.length || 0) > 1 ? `s (${selectedOrder.cart.length})` : ''}
                   </span>
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => setIsPrintWorkOrderOpen(selectedOrder)}
-                      className="px-3 py-1.5 rounded-full border border-neutral-300 bg-white hover:bg-neutral-50 text-xs font-semibold text-neutral-800 transition cursor-pointer shadow-2xs"
+                      className="px-2.5 py-1 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 transition cursor-pointer"
                     >
-                      Print all (PDF)
+                      Print all
                     </button>
-                    <div className="relative group/zip">
-                      <button
-                        onClick={() => handleDownloadOrderPhotosZip(selectedOrder)}
-                        disabled={isZippingOrderId === selectedOrder.id}
-                        className="px-3 py-1.5 rounded-full border border-neutral-300 bg-white hover:bg-neutral-50 text-xs font-semibold text-neutral-800 transition cursor-pointer shadow-2xs flex items-center gap-1"
-                      >
-                        <span>{isZippingOrderId === selectedOrder.id ? 'Zipping...' : 'Download ZIP'}</span>
-                        <span className="text-[10px]">▾</span>
-                      </button>
-                      <div className="absolute right-0 top-full mt-1 hidden group-hover/zip:block bg-white rounded-xl shadow-lg border border-neutral-200 py-1 w-48 z-20 text-xs">
-                        <button
-                          onClick={() => handleDownloadOrderPhotosZip(selectedOrder)}
-                          className="w-full text-left px-3 py-1.5 hover:bg-neutral-100 text-neutral-800 font-medium"
-                        >
-                          All Photos (ZIP)
-                        </button>
-                        <button
-                          onClick={() => handleDownloadOnlyAdjustedZip(selectedOrder)}
-                          className="w-full text-left px-3 py-1.5 hover:bg-neutral-100 text-neutral-800 font-medium"
-                        >
-                          Adjusted 4×6 Only (ZIP)
-                        </button>
-                        <button
-                          onClick={() => handleDownloadOnlyOriginalsZip(selectedOrder)}
-                          className="w-full text-left px-3 py-1.5 hover:bg-neutral-100 text-neutral-800 font-medium"
-                        >
-                          Raw Originals Only (ZIP)
-                        </button>
-                      </div>
-                    </div>
+                    <button
+                      onClick={() => handleDownloadOrderPhotosZip(selectedOrder)}
+                      disabled={isZippingOrderId === selectedOrder.id}
+                      className="px-2.5 py-1 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 transition cursor-pointer"
+                    >
+                      {isZippingOrderId === selectedOrder.id ? 'Zipping...' : 'Download ZIP'}
+                    </button>
                   </div>
                 </div>
 
-                {/* Frame Cards List */}
-                <div className="space-y-4">
+                <div className="divide-y divide-slate-100 space-y-4">
                   {(selectedOrder.cart || []).map((item: any, idx: number) => {
                     const rawOriginal = item.originalUrl || item.previewUrl;
                     const safeAdjusted = getSafePhotoUrl(item.previewUrl);
@@ -3464,137 +3509,106 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                     const isPacked = item.itemStatus === 'packed' || item.itemStatus === 'qc_passed';
 
                     return (
-                      <div key={idx} className="border border-neutral-200/90 rounded-3xl p-4 bg-white space-y-3 shadow-xs">
-                        {/* Title Row */}
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-bold text-neutral-900 text-sm">
-                            Frame {idx + 1} · {item.shapeName || 'Custom Frame'}
-                          </span>
-                          <span className="text-neutral-500 font-mono text-[11px]">
-                            {item.selectedSize || '3 × 4 in'} · {item.cropMode === 'fit' ? 'Full Photo (No Cutoff)' : 'Fill (Auto-Crop)'} · ₹{item.price || 299}
-                          </span>
-                        </div>
-
-                        {/* Single Packed Toggle */}
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleUpdateItemStatus(selectedOrder.id, idx, isPacked ? 'pending' : 'packed')}
-                            className={`px-3 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer ${
-                              isPacked
-                                ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs'
-                                : 'bg-white text-neutral-700 border-neutral-300 hover:bg-neutral-50'
-                            }`}
-                          >
-                            {isPacked ? '✓ Packed' : 'Mark as Packed'}
-                          </button>
-                        </div>
-
-                        {/* Side-by-Side Photo Previews (Matching Screenshot 3) */}
-                        <div className="grid grid-cols-2 gap-3 pt-1">
-                          <div className="space-y-1">
-                            <div className="relative aspect-[3/4] w-full bg-[#FAF6F0] rounded-2xl overflow-hidden flex items-center justify-center border border-neutral-200/80 shadow-inner">
-                              <img 
-                                src={safeAdjusted} 
-                                alt="Adjusted print" 
-                                onError={(e) => { e.currentTarget.src = '/images/Landingprofile.png'; }}
-                                className="max-h-full max-w-full object-contain" 
-                              />
-                            </div>
-                            <span className="text-[10px] font-mono text-neutral-500 text-center block">
-                              Adjusted · 300 DPI
-                            </span>
+                      <div key={idx} className={idx > 0 ? 'pt-4 space-y-3' : 'space-y-3'}>
+                        <div className="flex items-start gap-3.5">
+                          <div className="w-20 h-20 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 shrink-0 flex items-center justify-center">
+                            <img
+                              src={safeAdjusted}
+                              alt={item.shapeName || 'Order item'}
+                              onError={(e) => {
+                                if (safeOrig && e.currentTarget.src !== safeOrig) {
+                                  e.currentTarget.src = safeOrig;
+                                } else {
+                                  e.currentTarget.src = '/images/Landingprofile.png';
+                                }
+                              }}
+                              className="w-full h-full object-cover"
+                            />
                           </div>
-
-                          <div className="space-y-1">
-                            <div className="relative aspect-[3/4] w-full bg-[#FAF6F0] rounded-2xl overflow-hidden flex items-center justify-center border border-neutral-200/80 shadow-inner">
-                              <img 
-                                src={safeOrig} 
-                                alt="Original upload" 
-                                onError={(e) => { e.currentTarget.src = '/images/Landingprofile.png'; }}
-                                className="max-h-full max-w-full object-contain" 
-                              />
+                          <div className="flex-1 min-w-0 space-y-1">
+                            <div className="flex items-start justify-between gap-2">
+                              <h4 className="font-bold text-slate-900 text-sm truncate">
+                                {item.shapeName || 'Custom Frame'}
+                              </h4>
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateItemStatus(selectedOrder.id, idx, isPacked ? 'pending' : 'packed')}
+                                className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer shrink-0 ${
+                                  isPacked
+                                    ? 'bg-emerald-700 text-white border-emerald-700'
+                                    : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
+                                }`}
+                              >
+                                {isPacked ? '✓ Packed' : 'Mark Packed'}
+                              </button>
                             </div>
-                            <span className="text-[10px] font-mono text-neutral-500 text-center block">
-                              Original · untouched
+                            <p className="text-xs text-slate-500">
+                              {item.selectedSize || '3 × 4 in'} · {item.cropMode === 'fit' ? 'Full Photo (No Cutoff)' : 'Fill (Auto-Crop)'}
+                            </p>
+                            <p className="font-mono font-bold text-slate-900 text-sm">
+                              ₹{item.price || 299} × {item.quantity || 1}
+                            </p>
+                            <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold">
+                              Print file ready · 300 DPI
                             </span>
                           </div>
                         </div>
 
-                        {/* Frame Action Buttons */}
-                        <div className="flex items-center gap-2 pt-1">
+                        <div className="flex items-center justify-between text-xs pt-1">
+                          <span className="text-slate-500">Customer photo</span>
+                          <span className="font-semibold text-emerald-700">Ready</span>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
                           <button
                             onClick={() => handlePrintSingleItemPhoto(item, selectedOrder.id, idx, 'adjusted')}
-                            className="py-2 px-4 bg-neutral-900 hover:bg-black text-white text-xs font-semibold rounded-full shadow-xs transition cursor-pointer"
+                            className="py-2 px-3 bg-slate-900 hover:bg-black text-white text-xs font-semibold rounded-full transition cursor-pointer"
                           >
-                            Print adjusted {item.selectedSize ? `(${item.selectedSize})` : ''}
+                            Print adjusted
                           </button>
                           <button
                             onClick={() => setIsCropEditorOpen({ order: selectedOrder, itemIndex: idx, item })}
-                            className="py-2 px-4 bg-white border border-neutral-300 hover:bg-neutral-50 text-neutral-800 text-xs font-semibold rounded-full transition cursor-pointer shadow-2xs"
+                            className="py-2 px-3 bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-semibold rounded-full transition cursor-pointer"
                           >
                             Re-crop
                           </button>
-                          
-                          {/* More Options Dropdown */}
-                          <div className="relative group/more ml-auto">
-                            <button
-                              type="button"
-                              className="py-2 px-3 bg-white border border-neutral-300 hover:bg-neutral-50 text-neutral-800 text-xs font-semibold rounded-full transition cursor-pointer flex items-center gap-1 shadow-2xs"
-                            >
-                              <span>More</span>
-                              <span className="text-[10px]">▾</span>
-                            </button>
-                            <div className="absolute right-0 bottom-full mb-1 hidden group-hover/more:block bg-white rounded-xl shadow-lg border border-neutral-200 py-1 w-44 z-20 text-xs">
-                              <button
-                                onClick={() => handleDownloadAdjustedPhoto(selectedOrder.id, idx, item)}
-                                className="w-full text-left px-3 py-1.5 hover:bg-neutral-100 text-neutral-800 font-medium"
-                              >
-                                Download 4×6 PNG
-                              </button>
-                              <button
-                                onClick={() => handleDownloadOriginalPhoto(selectedOrder.id, idx, item)}
-                                className="w-full text-left px-3 py-1.5 hover:bg-neutral-100 text-neutral-800 font-medium"
-                              >
-                                Download Original
-                              </button>
-                              <button
-                                onClick={() => handlePrintSingleItemPhoto(item, selectedOrder.id, idx, 'original')}
-                                className="w-full text-left px-3 py-1.5 hover:bg-neutral-100 text-neutral-800 font-medium"
-                              >
-                                Print Raw Original
-                              </button>
-                            </div>
-                          </div>
                         </div>
 
+                        <div className="flex items-center justify-end gap-3 text-[11px] text-slate-500">
+                          <button onClick={() => handleDownloadAdjustedPhoto(selectedOrder.id, idx, item)} className="hover:text-slate-900 underline cursor-pointer">
+                            Download 4×6 PNG
+                          </button>
+                          <button onClick={() => handleDownloadOriginalPhoto(selectedOrder.id, idx, item)} className="hover:text-slate-900 underline cursor-pointer">
+                            Download Original
+                          </button>
+                        </div>
                       </div>
                     );
                   })}
                 </div>
               </div>
 
-              {/* ── CUSTOMER & ADDRESS Section (Matching Screenshot 3) ── */}
-              <div className="border border-neutral-200/90 rounded-3xl p-5 bg-white space-y-2 shadow-xs">
-                <span className="font-mono text-[11px] uppercase tracking-wider text-neutral-400 font-bold block">
-                  CUSTOMER &amp; ADDRESS
+              {/* ── 3. CUSTOMER Card ── */}
+              <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-2 shadow-2xs">
+                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
+                  Customer
                 </span>
-                <div className="font-bold text-neutral-900 text-sm">
+                <div className="font-bold text-slate-900 text-sm">
                   {selectedOrder.shippingDetails?.fullName || 'Customer'}
                 </div>
-                <div className="text-xs text-neutral-600 leading-relaxed font-normal">
+                <div className="text-xs text-slate-600 leading-relaxed">
                   {selectedOrder.shippingDetails?.address}
                   <div>
-                    {selectedOrder.shippingDetails?.city || 'Bengaluru'}, {selectedOrder.shippingDetails?.state || 'Karnataka'} {selectedOrder.shippingDetails?.pincode || '560001'}
+                    {selectedOrder.shippingDetails?.city || 'Hyderabad'}, {selectedOrder.shippingDetails?.state || 'Telangana'} · {selectedOrder.shippingDetails?.pincode || '500085'}
                   </div>
                 </div>
-                <div className="pt-2 flex flex-wrap items-center gap-2 border-t border-neutral-100 text-xs">
-                  <span className="font-mono font-bold text-neutral-900">
+                <div className="pt-2 flex flex-wrap items-center gap-2 border-t border-slate-100 text-xs">
+                  <span className="font-mono font-bold text-slate-900">
                     {selectedOrder.shippingDetails?.phone}
                   </span>
                   <button
                     onClick={() => handleCopy(selectedOrder.shippingDetails?.phone, 'phone')}
-                    className="px-3 py-1 rounded-full border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 text-[11px] font-semibold text-neutral-700 cursor-pointer"
+                    className="px-2.5 py-1 rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-700 cursor-pointer"
                   >
                     Copy
                   </button>
@@ -3603,263 +3617,207 @@ export default function AdminDashboard({ onBackToHome, adminToken }: AdminDashbo
                       href={`https://wa.me/91${(selectedOrder.shippingDetails?.phone || '').replace(/\D/g, '')}`} 
                       target="_blank" 
                       rel="noreferrer"
-                      className="px-3 py-1 rounded-full border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 text-[11px] font-semibold text-neutral-800 cursor-pointer"
+                      className="px-2.5 py-1 rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-800 cursor-pointer"
                     >
                       WhatsApp →
                     </a>
                   )}
-                  <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-mono font-bold ml-auto">
-                    Pincode serviceable
-                  </span>
                 </div>
               </div>
 
-              {/* ── PAYMENT & INVOICE Section (Matching Screenshot 3) ── */}
-              <div className="border border-neutral-200/90 rounded-3xl p-5 bg-white space-y-3 shadow-xs">
-                <span className="font-mono text-[11px] uppercase tracking-wider text-neutral-400 font-bold block">
-                  PAYMENT &amp; INVOICE
+              {/* ════════════ LEVEL 2: SECONDARY (Order Summary, Documents & Shipment) ════════════ */}
+
+              {/* 4. Order Summary & Documents Card */}
+              <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-2xs">
+                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
+                  Order summary
                 </span>
-                <div className="space-y-1.5 text-xs font-normal">
-                  <div className="flex justify-between text-neutral-600">
-                    <span>Source</span>
-                    <span className="font-medium text-neutral-900">
-                      {selectedOrder.transactionId?.startsWith('WA_') || selectedOrder.status === 'WhatsApp Order' ? 'WhatsApp order' : 'Razorpay Checkout'}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-neutral-600">
-                    <span>Razorpay payment ID</span>
-                    <span className="font-mono font-medium">
-                      {selectedOrder.status === 'Paid' ? (
-                        selectedOrder.transactionId
-                      ) : (
-                        <span className="text-red-600 font-semibold">None recorded</span>
-                      )}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-neutral-600">
-                    <span>Items subtotal</span>
-                    <span className="font-mono text-neutral-900">
-                      ₹{selectedOrder.subtotal || selectedOrder.grandTotal}
-                    </span>
+                <div className="space-y-1.5 text-xs">
+                  <div className="flex justify-between text-slate-600">
+                    <span>Items</span>
+                    <span className="font-mono text-slate-900">₹{selectedOrder.subtotal || selectedOrder.grandTotal}</span>
                   </div>
                   {selectedOrder.bulkDiscount > 0 && (
                     <div className="flex justify-between text-emerald-700 font-semibold">
-                      <span>3-frame bundle discount</span>
+                      <span>Discount</span>
                       <span className="font-mono">-₹{selectedOrder.bulkDiscount}</span>
                     </div>
                   )}
-                  <div className="flex justify-between text-neutral-600">
+                  <div className="flex justify-between text-slate-600">
                     <span>Shipping</span>
-                    <span className="font-medium text-neutral-900">
-                      {selectedOrder.deliveryCharge === 0 ? 'Free' : `₹${selectedOrder.deliveryCharge}`}
-                    </span>
+                    <span className="font-mono text-slate-900">{selectedOrder.deliveryCharge === 0 ? 'Free' : `₹${selectedOrder.deliveryCharge}`}</span>
                   </div>
-                  <div className="flex justify-between border-t border-neutral-100 pt-2 font-bold text-neutral-950 text-sm">
-                    <span>Total</span>
-                    <span className="font-mono font-bold text-base">₹{selectedOrder.grandTotal}</span>
-                  </div>
-                  <div className="flex justify-between text-neutral-500 pt-1 text-[11px]">
-                    <span>Invoice no.</span>
-                    <span className="font-mono text-neutral-700">INV-{selectedOrder.id.replace(/^KRIA-/, '')}</span>
+                  <div className="flex justify-between border-t border-slate-100 pt-2 font-bold text-slate-900 text-sm">
+                    <span>Total paid</span>
+                    <span className="font-mono">₹{selectedOrder.grandTotal}</span>
                   </div>
                   {(() => {
                     const totalVal = Number(selectedOrder.grandTotal || 0);
                     const taxable = +(totalVal / 1.18).toFixed(2);
                     const gst = +(totalVal - taxable).toFixed(2);
                     return (
-                      <>
-                        <div className="flex justify-between text-neutral-500 text-[11px]">
-                          <span>Taxable value (18% GST incl.)</span>
-                          <span className="font-mono text-neutral-700">₹{taxable.toFixed(2)} + ₹{gst.toFixed(2)} GST</span>
-                        </div>
-                        <p className="text-[10px] text-amber-700 bg-amber-50/70 border border-amber-200/70 rounded-lg px-2.5 py-1.5">
-                          Note: Tax &amp; shipping GST treatment should be validated with your CA against your GST registration.
-                        </p>
-                      </>
+                      <div className="flex justify-between text-slate-500 text-[11px] pt-0.5">
+                        <span>Taxable + 18% GST</span>
+                        <span className="font-mono">₹{taxable.toFixed(2)} + ₹{gst.toFixed(2)}</span>
+                      </div>
                     );
                   })()}
                 </div>
 
-                {/* Documents Hub: Tax Invoice & AWB Label */}
-                <div className="pt-2 border-t border-neutral-100 space-y-2">
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-400 font-bold block">
-                    Order Documents
+                <div className="pt-2 border-t border-slate-100 space-y-2">
+                  <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
+                    Documents
                   </span>
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="grid grid-cols-2 gap-2">
                     <button
                       onClick={() => setIsPrintTaxInvoiceOpen(selectedOrder)}
-                      className="py-2 px-3.5 rounded-full border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-900 text-xs font-semibold tracking-wide transition cursor-pointer shadow-2xs"
+                      className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-left transition cursor-pointer"
                     >
-                      Tax Invoice
+                      <div className="font-semibold text-slate-900 text-xs">Tax Invoice</div>
+                      <div className="text-[10px] text-emerald-700 font-semibold mt-0.5">Available · Print</div>
                     </button>
                     <button
                       onClick={() => handleGeneratePDFLabel(selectedOrder)}
-                      className="py-2 px-3.5 rounded-full border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-900 text-xs font-semibold tracking-wide transition cursor-pointer shadow-2xs"
+                      className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-left transition cursor-pointer"
                     >
-                      AWB Label
+                      <div className="font-semibold text-slate-900 text-xs">AWB Label</div>
+                      <div className="text-[10px] text-slate-500 font-semibold mt-0.5">
+                        {selectedOrder.trackingNumber && selectedOrder.trackingNumber !== 'UNASSIGNED' ? 'Ready · Print' : 'Pending'}
+                      </div>
                     </button>
                   </div>
                 </div>
-                <p className="text-[10px] text-neutral-400 font-light">
-                  Payment Receipt ({selectedOrder.transactionId || 'N/A'}) is separate from GST Tax Invoice.
-                </p>
               </div>
 
-              {/* ── SHIPMENT Section ── */}
-              <div className="border border-neutral-200/90 rounded-3xl p-5 bg-white space-y-3 shadow-xs">
-                <span className="font-mono text-[11px] uppercase tracking-wider text-neutral-400 font-bold block">
-                  SHIPMENT &amp; PICKUP STATUS
+              {/* 5. Shipment Card */}
+              <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-2xs">
+                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
+                  Shipment
                 </span>
                 <div className="space-y-1.5 text-xs">
-                  <div className="flex justify-between text-neutral-600">
+                  <div className="flex justify-between text-slate-600">
                     <span>Courier</span>
-                    <span className="font-medium text-neutral-900">{selectedOrder.courierName || 'Not assigned'}</span>
+                    <span className="font-semibold text-slate-900">{selectedOrder.courierName || 'Shiprocket'}</span>
                   </div>
-                  <div className="flex justify-between text-neutral-600">
+                  <div className="flex justify-between text-slate-600">
                     <span>AWB</span>
-                    <span>
-                      {selectedOrder.trackingNumber && selectedOrder.trackingNumber !== 'UNASSIGNED' ? (
-                        <strong className="text-emerald-800 font-mono">{selectedOrder.trackingNumber}</strong>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-mono font-bold">
-                          Pending
-                        </span>
-                      )}
+                    <span className="font-semibold text-slate-900 font-mono">
+                      {selectedOrder.trackingNumber && selectedOrder.trackingNumber !== 'UNASSIGNED' ? selectedOrder.trackingNumber : 'Not assigned'}
                     </span>
                   </div>
-                  <div className="flex justify-between text-neutral-600">
-                    <span>AWB Label</span>
-                    <span className="font-medium text-neutral-900">
-                      {selectedOrder.shiprocketLabelUrl ? 'Shiprocket PDF Ready' : selectedOrder.trackingNumber && selectedOrder.trackingNumber !== 'UNASSIGNED' ? 'Thermal Ready' : 'Not generated'}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-neutral-600">
-                    <span>Pickup Status</span>
-                    <span className="font-medium text-neutral-900">
+                  <div className="flex justify-between text-slate-600">
+                    <span>Pickup</span>
+                    <span className="font-semibold text-slate-900">
                       {['Shipped', 'Out for Delivery', 'Delivered'].includes(selectedOrder.status)
                         ? 'Picked Up / Dispatched'
                         : (selectedOrder.history || []).some((h: any) => String(h.note || '').toLowerCase().includes('pickup'))
-                          ? 'Pickup Scheduled'
-                          : 'Not Scheduled'}
+                          ? 'Scheduled'
+                          : 'Not scheduled'}
                     </span>
                   </div>
                   {selectedOrder.deliveryProofUrl && (
-                    <div className="flex justify-between text-neutral-600">
+                    <div className="flex justify-between text-slate-600">
                       <span>Delivery Proof (POD)</span>
                       <a href={selectedOrder.deliveryProofUrl} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline font-semibold">
                         View POD →
                       </a>
                     </div>
                   )}
-                  <div className="flex justify-between text-neutral-600">
-                    <span>Shiprocket order · shipment</span>
-                    <span className="font-mono text-neutral-800">
-                      {selectedOrder.shiprocketOrderId || selectedOrder.shipmentId 
-                        ? `#${selectedOrder.shiprocketOrderId || '—'} · #${selectedOrder.shipmentId || '—'}`
-                        : 'Pending creation'}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-neutral-600">
-                    <span>Parcel weight</span>
-                    <span className="font-mono text-neutral-800">
-                      {(selectedOrder.cart?.length || 1) * 120}g
-                    </span>
-                  </div>
                 </div>
-
-                <div className="pt-2 flex flex-wrap gap-2">
+                <div className="pt-1 flex flex-wrap gap-2">
                   <button
                     onClick={() => handleSyncShiprocket(selectedOrder.id)}
-                    className="py-2 px-4 rounded-full bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-bold transition cursor-pointer shadow-xs"
+                    className="flex-1 py-2 px-3 rounded-full border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 text-xs font-semibold transition cursor-pointer"
                   >
-                    {selectedOrder.trackingNumber && selectedOrder.trackingNumber !== 'UNASSIGNED' ? 'Sync / Retry AWB' : 'Create Shiprocket Shipment'}
-                  </button>
-                  <button
-                    onClick={() => handleGeneratePDFLabel(selectedOrder)}
-                    className="py-2 px-4 rounded-full border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-800 text-xs font-semibold transition cursor-pointer shadow-2xs"
-                  >
-                    Print label
+                    {selectedOrder.trackingNumber && selectedOrder.trackingNumber !== 'UNASSIGNED' ? 'Sync AWB' : 'Create shipment'}
                   </button>
                   <button
                     onClick={() => handleScheduleCourierPickup(selectedOrder.id)}
-                    className="py-2 px-4 rounded-full border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-800 text-xs font-semibold transition cursor-pointer shadow-2xs"
+                    className="py-2 px-3 rounded-full border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition cursor-pointer"
                   >
                     Schedule pickup
                   </button>
                 </div>
               </div>
 
-              {/* ── Customer WhatsApp & Email Notification History ── */}
-              <div className="border border-neutral-200/90 rounded-3xl p-5 bg-white space-y-3 shadow-xs">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-[11px] uppercase tracking-wider text-neutral-400 font-bold">
-                    WHATSAPP &amp; NOTIFICATION HISTORY
-                  </span>
-                  <span className="text-[10px] text-neutral-400 font-mono">1 per transition</span>
-                </div>
-                {(() => {
-                  const notifLogs = (selectedOrder.history || []).filter((h: any) => h.type === 'NotificationLog');
-                  if (notifLogs.length === 0) {
-                    return <p className="text-xs text-neutral-400">No customer notifications logged yet.</p>;
-                  }
-                  return (
-                    <div className="space-y-2">
-                      {notifLogs.map((log: any, idx: number) => (
-                        <div key={log.id || idx} className="p-2.5 rounded-xl bg-neutral-50 border border-neutral-200/80 text-xs space-y-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono font-bold text-neutral-900">{log.triggerKey}</span>
-                            <div className="flex items-center gap-2">
-                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                log.status === 'SENT' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
-                              }`}>
-                                {log.status}
-                              </span>
-                              {log.status === 'FAILED' && log.id && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleRetryNotification(selectedOrder.id, log.id)}
-                                  className="px-2 py-0.5 rounded bg-neutral-900 text-white text-[10px] font-semibold hover:bg-black cursor-pointer"
-                                >
-                                  Retry
-                                </button>
-                              )}
+              {/* ════════════ LEVEL 3: ADVANCED (Notifications & Audit Trail) ════════════ */}
+              <details className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs group">
+                <summary className="cursor-pointer list-none flex items-center justify-between text-xs font-semibold text-slate-700">
+                  <span>Advanced · Notifications &amp; Order Activity</span>
+                  <ChevronRight className="h-4 w-4 text-slate-400 transition-transform group-open:rotate-90" />
+                </summary>
+
+                <div className="pt-4 mt-3 border-t border-slate-100 space-y-4">
+                  {/* Notifications */}
+                  <div className="space-y-2">
+                    <span className="text-[11px] text-slate-400 uppercase font-semibold tracking-wider block">
+                      Notifications
+                    </span>
+                    {(() => {
+                      const notifLogs = (selectedOrder.history || []).filter((h: any) => h.type === 'NotificationLog');
+                      if (notifLogs.length === 0) {
+                        return <p className="text-xs text-slate-400">No customer notifications logged yet.</p>;
+                      }
+                      return (
+                        <div className="space-y-2">
+                          {notifLogs.map((log: any, idx: number) => (
+                            <div key={log.id || idx} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs space-y-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-mono font-bold text-slate-900">{log.triggerKey}</span>
+                                <div className="flex items-center gap-2">
+                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                    log.status === 'SENT' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                                  }`}>
+                                    {log.status}
+                                  </span>
+                                  {log.status === 'FAILED' && log.id && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRetryNotification(selectedOrder.id, log.id)}
+                                      className="px-2 py-0.5 rounded bg-slate-900 text-white text-[10px] font-semibold hover:bg-black cursor-pointer"
+                                    >
+                                      Retry
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                              <p className="text-[11px] text-slate-600">{log.providerResponse || log.note}</p>
+                              <p className="text-[10px] text-slate-400 font-mono">
+                                {log.channel} · {new Date(log.timestamp).toLocaleString('en-IN')}
+                              </p>
                             </div>
+                          ))}
+                        </div>
+                      );
+                    })()}
+                  </div>
+
+                  {/* Order Activity / Audit Trail */}
+                  <div className="space-y-2">
+                    <span className="text-[11px] text-slate-400 uppercase font-semibold tracking-wider block">
+                      Order activity
+                    </span>
+                    <div className="space-y-2 border-l-2 border-slate-200 pl-3">
+                      {(selectedOrder.history || []).filter((h: any) => h.type !== 'NotificationLog').map((h: any, i: number) => (
+                        <div key={i} className="space-y-0.5">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-semibold text-slate-900">{h.status}</span>
+                            {h.actor && (
+                              <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-mono">
+                                {h.actor}
+                              </span>
+                            )}
+                            <span className="text-[10px] text-slate-400 font-mono">
+                              {new Date(h.timestamp).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                            </span>
                           </div>
-                          <p className="text-[11px] text-neutral-600">{log.providerResponse || log.note}</p>
-                          <p className="text-[10px] text-neutral-400 font-mono">
-                            {log.channel} · {new Date(log.timestamp).toLocaleString('en-IN')} {log.retryCount ? `· Retries: ${log.retryCount}` : ''}
-                          </p>
+                          <p className="text-slate-600 text-[11px]">{h.note}</p>
                         </div>
                       ))}
                     </div>
-                  );
-                })()}
-              </div>
-
-              {/* Real Audit Timeline */}
-              <div className="space-y-2">
-                <span className="text-[11px] text-neutral-400 uppercase font-semibold tracking-wider block">
-                  Order Timeline &amp; History Log
-                </span>
-                <div className="space-y-2 border-l-2 border-neutral-200 pl-3">
-                  {(selectedOrder.history || []).filter((h: any) => h.type !== 'NotificationLog').map((h: any, i: number) => (
-                    <div key={i} className="space-y-0.5">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-semibold text-neutral-900">{h.status}</span>
-                        {h.actor && (
-                          <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-mono">
-                            {h.actor}
-                          </span>
-                        )}
-                        <span className="text-[10px] text-neutral-400 font-mono">
-                          {new Date(h.timestamp).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
-                        </span>
-                      </div>
-                      <p className="text-neutral-600 text-[11px]">{h.note}</p>
-                    </div>
-                  ))}
+                  </div>
                 </div>
-              </div>
+              </details>
 
             </div>
 
